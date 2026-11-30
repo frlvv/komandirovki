@@ -359,7 +359,7 @@
         const id = 'old-variant-' + key;
         return `<div class="review-changed review-changed-${style}" tabindex="0" aria-describedby="${id}">
           ${content}<span class="review-change-label" aria-hidden="true">
-            <span class="review-change-pill"><span>Что изменилось</span></span>
+            <span class="review-change-pill"><span class="review-change-icon"></span><span>Что изменилось</span></span>
           </span>
           <div class="step-peek review-old-variant" id="${id}" role="tooltip">
             <strong class="review-old-title">Старый вариант</strong>${previous}
