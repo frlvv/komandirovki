@@ -1,0 +1,15 @@
+{
+  "name": "booking-prototype",
+  "private": true,
+  "scripts": {
+    "build:avatar": "node build-avatar.mjs"
+  },
+  "dependencies": {
+    "bot-avatars": "0.2.2",
+    "react": "19.2.7",
+    "react-dom": "19.2.7"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1"
+  }
+}

@@ -2,16 +2,16 @@
   const attribution = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
   const tileUrl = 'https://vector.openstreetmap.org/shortbread_v1/{z}/{x}/{y}.mvt';
   const land = '#f8f7f3';
-  const water = '#dbe7f3';
+  const water = '#deeaf5';
   const street = '#fffefa';
-  const streetEdge = '#dedccd';
+  const streetEdge = '#e7e2d4';
   const greenSpaces = new Set(['forest', 'grass', 'meadow', 'park', 'garden', 'nature_reserve', 'recreation_ground']);
   const mainRoads = new Set(['motorway', 'trunk', 'primary', 'secondary']);
   const localStreets = new Set(['tertiary', 'residential', 'unclassified', 'living_street', 'pedestrian']);
   const roadKind = feature => feature.props.kind?.replace(/_link$/, '');
   let renderer;
 
-  window.createKazanBasemap = async () => {
+  window.createHotelBasemap = async ({labels = true} = {}) => {
     if (!renderer) {
       renderer = new Promise((resolve, reject) => {
         const script = document.createElement('script');
@@ -50,7 +50,7 @@
         width: (zoom, feature) => edge + (mainRoads.has(roadKind(feature)) ? mainWidth(zoom) : localWidth(zoom))
       })
     });
-    const text = {labelProps: ['name:ru', 'name'], fill: '#64635a', stroke: land, width: 1.6};
+    const text = {labelProps: ['name:ru', 'name'], fill: '#5f5b51', stroke: land, width: 1.6};
     const streetNames = (kinds, minzoom) => ({
       dataLayer: 'street_labels', filter: matches(kinds), minzoom,
       symbolizer: new LineLabelSymbolizer({
@@ -59,11 +59,11 @@
       })
     });
 
-    return leafletLayer({
+    const layer = leafletLayer({
       sources: {'': {url: tileUrl, maxDataZoom: 14, levelDiff: 0}},
       attribution, backgroundColor: land, updateWhenIdle: true, noWrap: true,
       paintRules: [
-        polygon('land', '#e5efdf', matches(greenSpaces)),
+        polygon('land', '#e5f0e3', matches(greenSpaces)),
         polygon('ocean', water),
         polygon('water_polygons', water),
         {
@@ -71,9 +71,9 @@
           filter: matches(new Set(['river', 'canal', 'stream'])),
           symbolizer: new LineSymbolizer({color: water, width: linear([[11, .7], [17, 2]])})
         },
-        polygon('buildings', '#eeede5'),
+        polygon('buildings', '#f0eee6'),
         polygon('street_polygons', street, matches(new Set(['pedestrian']))),
-        road(streetEdge, .9),
+        road(streetEdge, 1.25),
         road(street)
       ],
       labelRules: [
@@ -84,7 +84,14 @@
         },
         streetNames(mainRoads, 12),
         streetNames(localStreets, 14)
-      ]
+      ].map(rule => ({...rule, visible:labels}))
     });
+    layer.setStreetLabels = visible => {
+      if (layer.labelRules.every(rule => rule.visible === visible)) return;
+      layer.labelRules.forEach(rule => { rule.visible = visible; });
+      layer.clearLayout();
+      layer.rerenderTiles();
+    };
+    return layer;
   };
 })();
