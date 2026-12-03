@@ -1197,12 +1197,13 @@
         return `<div class="step-peek" id="step-peek-${stage}" data-peek="${stage}">${content}</div>`;
       }
 
-      function renderFlightPreview(flight, outbound, trip = state) {
+      function renderFlightPreview(flight, outbound, trip = state, onProgressBar = false) {
         if (!flight) return '';
         const route = outbound ? [trip.origin, trip.dest] : [trip.dest, trip.origin];
-        return `<div class="step-peek-row">
+        return `<div class="step-peek-row${onProgressBar ? ' step-peek-flight' : ''}">
+          ${onProgressBar ? icon(outbound ? 'review-out' : 'review-back',24) : ''}
           ${renderCarrier(flight.airline, 'peek-carrier')}
-          <div><strong>${esc(route.join(' – '))}</strong><small>${flight.depart}–${flight.arrive} · ${esc(flight.airline)}</small></div>
+          <div><strong>${esc(route.join(' – '))}</strong><small>${flight.depart}–${flight.arrive}${onProgressBar ? '' : ' · ' + esc(flight.airline)}</small></div>
         </div>`;
       }
 
@@ -1228,7 +1229,7 @@
         const active = state.step === 5 ? 2 : state.step === 3 ? 1 : 0;
         const cap = active + 1;
         const progress = active ? cap : out && back ? 1 : out ? .985 : .955;
-        const flightPreview = renderFlightPreview(out, true) + renderFlightPreview(back, false);
+        const flightPreview = renderFlightPreview(out, true, state, true) + renderFlightPreview(back, false, state, true);
         const hotelPreview = renderHotelPreview(hotel, hotel ? hotelName(hotel) : '', getNights());
         const summaryPreview = out && back ? `<div class="step-peek-row">
           ${icon('progress-review', 20)}
