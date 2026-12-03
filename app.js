@@ -221,92 +221,92 @@
       };
       const KAZAN_HOTELS = [
         { id: 'office', name: 'Отель IT-hotel ГАУ ИТ-парк', night: 3562.5, rating: '8,2',
-          commuteShort: '≈5 мин пешком', commuteFull: '≈5 мин до офиса', leaveOffset: 10,
+          commuteFull: '≈5 мин до офиса', leaveOffset: 10,
           breakfast: true, freeCancel: true, photo: 'hotel-it-park.webp',
           address: 'Петербургская ул., 52', coordinates: [55.780214, 49.133444], checkIn: '15:00', checkOut: '12:00', luggage: true },
         { id: 'alt', name: 'Студия 3 Тат Хаус', night: 1473.5, rating: '7,9',
-          commuteShort: '≈3 мин пешком', commuteFull: '≈3 мин до офиса', leaveOffset: 8,
+          commuteFull: '≈3 мин до офиса', leaveOffset: 8,
           breakfast: false, freeCancel: true, photo: 'hotel-tat-house.webp',
           address: 'Спартаковская ул., 35', coordinates: [55.779752, 49.130740], checkIn: '14:00', checkOut: '12:00' },
         { id: 'bilyar', name: 'Биляр Палас', night: 5840, rating: '8,7',
-          commuteShort: '≈11 мин пешком', commuteFull: '≈11 мин до офиса', leaveOffset: 16,
+          commuteFull: '≈11 мин до офиса', leaveOffset: 16,
           breakfast: true, photo: 'hotel-bilyar.webp', address: 'Ул. Островского, 61',
           coordinates: [55.784083, 49.124886], checkIn: '15:00', checkOut: '12:00', luggage: true },
         { id: 'grand-kazan', name: 'Grand Hotel Kazan', night: 6900,
-          commuteShort: '≈14 мин пешком', commuteFull: '≈14 мин до офиса', leaveOffset: 19,
+          commuteFull: '≈14 мин до офиса', leaveOffset: 19,
           photo: 'hotel-grand-kazan.webp', address: 'Петербургская ул., 1',
           coordinates: [55.785962, 49.125194], checkIn: '14:00', checkOut: '12:00', luggage: true },
         { id: 'davydov', name: 'Давыдов', night: 4380,
-          commuteShort: '≈15 мин пешком', commuteFull: '≈15 мин до офиса', leaveOffset: 20,
+          commuteFull: '≈15 мин до офиса', leaveOffset: 20,
           breakfast: true, photo: 'hotel-davydov.webp', address: 'Ул. Нурсултана Назарбаева, 35а',
           coordinates: [55.772815, 49.139025], checkIn: '14:00', checkOut: '12:00' },
         { id: 'suleiman', name: 'Сулейман Палас', night: 4990,
-          commuteShort: '≈10 мин пешком', commuteFull: '≈10 мин до офиса', leaveOffset: 15,
+          commuteFull: '≈10 мин до офиса', leaveOffset: 15,
           photo: 'hotel-suleiman.webp', address: 'Петербургская ул., 55',
           coordinates: [55.781276, 49.134190], checkIn: '14:00', checkOut: '12:00' },
         { id: 'usadba', name: 'Татарская усадьба', night: 4390,
-          commuteMode: 'transport', commuteShort: '≈20 мин на транспорте', commuteFull: '≈20 мин до офиса', leaveOffset: 25,
+          commuteMode: 'transport', commuteFull: '≈20 мин до офиса', leaveOffset: 25,
           photo: 'hotel-usadba.webp', address: 'Ул. Шигабутдина Марджани, 8',
           coordinates: [55.780932, 49.116682], checkIn: '14:00', checkOut: '12:00' },
         { id: 'cosmos', name: 'Cosmos Казань', night: 6150,
-          commuteMode: 'transport', commuteShort: '≈25 мин на транспорте', commuteFull: '≈25 мин до офиса', leaveOffset: 30,
+          commuteMode: 'transport', commuteFull: '≈25 мин до офиса', leaveOffset: 30,
           photo: 'hotel-cosmos.webp', address: 'Ул. Лесгафта, 7',
           coordinates: [55.78696, 49.14410], checkIn: '14:00', checkOut: '12:00' },
         { id: 'nogai', name: 'Ногай', night: 5650,
-          commuteMode: 'transport', commuteShort: '≈25 мин на транспорте', commuteFull: '≈25 мин до офиса', leaveOffset: 30,
+          commuteMode: 'transport', commuteFull: '≈25 мин до офиса', leaveOffset: 30,
           photo: 'hotel-nogai.webp', address: 'Профсоюзная ул., 16Б',
           coordinates: [55.791623, 49.115219], checkIn: '15:00', checkOut: '12:00' },
         { id: 'tasigo', name: 'Kazan Palace by TASIGO', night: 8190,
-          commuteShort: '≈13 мин пешком', commuteFull: '≈13 мин до офиса', leaveOffset: 18,
+          commuteFull: '≈13 мин до офиса', leaveOffset: 18,
           photo: 'hotel-tasigo.webp', address: 'Ул. Калинина, 3Б',
           coordinates: [55.782739, 49.137720], checkIn: '15:00', checkOut: '12:00' },
         { id: 'tatarinn', name: 'ТатарИнн', night: 3900,
-          commuteShort: '≈20 мин пешком', commuteFull: '≈20 мин пешком до офиса', leaveOffset: 25,
+          commuteFull: '≈20 мин до офиса', leaveOffset: 25,
           breakfast: true, photo: 'hotel-tatarinn.jpg', address: 'ул. Шигабутдина Марджани, 6',
           coordinates: [55.781186, 49.116649], checkIn: '14:00', checkOut: '12:00' },
         { id: 'regina', name: 'Регина на Петербургской', night: 4750,
-          commuteShort: '≈12 мин пешком', commuteFull: '≈12 мин пешком до офиса', leaveOffset: 17,
+          commuteFull: '≈12 мин до офиса', leaveOffset: 17,
           breakfast: true, photo: 'hotel-regina.jpg', address: 'Петербургская ул., 11',
           coordinates: [55.785724, 49.125795], checkIn: '15:00', checkOut: '12:00' },
         { id: 'volga', name: 'Волга', night: 3650,
-          commuteMode: 'transport', commuteShort: '≈25 мин на транспорте', commuteFull: '≈25 мин на транспорте до офиса', leaveOffset: 30,
+          commuteMode: 'transport', commuteFull: '≈25 мин до офиса', leaveOffset: 30,
           breakfast: true, photo: 'hotel-volga.jpg', address: 'ул. Саид-Галеева, 1',
           coordinates: [55.7945, 49.0957], checkIn: '14:00', checkOut: '12:00' },
         { id: 'crystal', name: 'Кристалл', night: 4600,
-          commuteMode: 'transport', commuteShort: '≈22 мин на транспорте', commuteFull: '≈22 мин на транспорте до офиса', leaveOffset: 27,
+          commuteMode: 'transport', commuteFull: '≈22 мин до офиса', leaveOffset: 27,
           breakfast: true, photo: 'hotel-crystal.jpg', address: 'ул. Рустема Яхина, 8',
           coordinates: [55.789943, 49.101303], checkIn: '14:00', checkOut: '12:00' },
         { id: 'osobnyak', name: 'Особняк на Театральной', night: 4890,
-          commuteShort: '≈24 мин пешком', commuteFull: '≈24 мин пешком до офиса', leaveOffset: 29,
+          commuteFull: '≈24 мин до офиса', leaveOffset: 29,
           photo: 'hotel-osobnyak.jpg', address: 'Театральная ул., 3',
           coordinates: [55.795525, 49.123646], checkIn: '14:00', checkOut: '12:00' },
         { id: 'shalyapin', name: 'Шаляпин Палас', night: 7150,
-          commuteShort: '≈19 мин пешком', commuteFull: '≈19 мин пешком до офиса', leaveOffset: 24,
+          commuteFull: '≈19 мин до офиса', leaveOffset: 24,
           breakfast: true, photo: 'hotel-shalyapin.jpg', address: 'Университетская ул., 7/80',
           coordinates: [55.7878, 49.1194], checkIn: '14:00', checkOut: '12:00' },
         { id: 'doubletree', name: 'DoubleTree by Hilton Kazan City Center', night: 8950,
-          commuteMode: 'transport', commuteShort: '≈23 мин на транспорте', commuteFull: '≈23 мин на транспорте до офиса', leaveOffset: 28,
+          commuteMode: 'transport', commuteFull: '≈23 мин до офиса', leaveOffset: 28,
           breakfast: true, photo: 'hotel-doubletree.jpg', address: 'ул. Чернышевского, 21',
           coordinates: [55.791871, 49.109576], checkIn: '15:00', checkOut: '12:00' },
         { id: 'ramada', name: 'Ramada by Wyndham Kazan City Centre', night: 8400,
-          commuteMode: 'transport', commuteShort: '≈23 мин на транспорте', commuteFull: '≈23 мин на транспорте до офиса', leaveOffset: 28,
+          commuteMode: 'transport', commuteFull: '≈23 мин до офиса', leaveOffset: 28,
           breakfast: true, photo: 'hotel-ramada.jpg', address: 'ул. Чернышевского, 39',
           coordinates: [55.788851, 49.10464], checkIn: '14:00', checkOut: '12:00' },
         { id: 'mirage', name: 'Мираж', night: 9500,
-          commuteMode: 'transport', commuteShort: '≈25 мин на транспорте', commuteFull: '≈25 мин на транспорте до офиса', leaveOffset: 30,
+          commuteMode: 'transport', commuteFull: '≈25 мин до офиса', leaveOffset: 30,
           breakfast: true, photo: 'hotel-mirage.jpg', address: 'Московская ул., 5',
           coordinates: [55.794, 49.1038], checkIn: '14:00', checkOut: '12:00' },
         { id: 'luciano', name: 'Luciano Hotel & SPA', night: 13800,
-          commuteShort: '≈20 мин пешком', commuteFull: '≈20 мин пешком до офиса', leaveOffset: 25,
+          commuteFull: '≈20 мин до офиса', leaveOffset: 25,
           breakfast: true, photo: 'hotel-luciano.jpg', address: 'ул. Островского, 26',
           coordinates: [55.787067, 49.117436], checkIn: '15:00', checkOut: '12:00' }
       ];
 
       const DEMO_HOTELS = [
-        { id: 'office', name: 'Отель у офиса', photo: 'hotel-office.webp', night: 6000, commuteShort: '5 мин пешком', commuteFull: '5 мин пешком до офиса', leaveOffset: 10, breakfast: true },
-        { id: 'alt', name: 'Отель Альтернатива', photo: 'hotel-alt.webp', night: 4800, commuteShort: '25 мин на транспорте', commuteFull: '25 мин на транспорте до офиса', leaveOffset: 35, breakfast: true },
-        { id: 'plaza', name: 'Центр Плаза', photo: 'hotel-plaza.webp', night: 4500, commuteShort: '18 мин на транспорте', commuteFull: '18 мин на транспорте до офиса', leaveOffset: 28, breakfast: false },
-        { id: 'grand', name: 'Гранд Отель', photo: 'hotel-grand.webp', night: 7500, commuteShort: '10 мин пешком', commuteFull: '10 мин пешком до офиса', leaveOffset: 15, breakfast: true }
+        { id: 'office', name: 'Отель у офиса', photo: 'hotel-office.webp', night: 6000, commuteFull: '5 мин до офиса', leaveOffset: 10, breakfast: true },
+        { id: 'alt', name: 'Отель Альтернатива', photo: 'hotel-alt.webp', night: 4800, commuteMode: 'transport', commuteFull: '25 мин до офиса', leaveOffset: 35, breakfast: true },
+        { id: 'plaza', name: 'Центр Плаза', photo: 'hotel-plaza.webp', night: 4500, commuteMode: 'transport', commuteFull: '18 мин до офиса', leaveOffset: 28, breakfast: false },
+        { id: 'grand', name: 'Гранд Отель', photo: 'hotel-grand.webp', night: 7500, commuteFull: '10 мин до офиса', leaveOffset: 15, breakfast: true }
       ];
 
       // The lodging addresses and photos identify real properties. Rates and commute times are demo estimates.
@@ -315,7 +315,6 @@
           id, name, address, coordinates, night, breakfast, checkIn, checkOut: '12:00',
           commuteMode: byTransport ? 'transport' : 'walk',
           photo: `hotel-${id}.jpg`,
-          commuteShort: `≈${commuteMinutes} мин ${byTransport ? 'на транспорте' : 'пешком'}`,
           commuteFull: `≈${commuteMinutes} мин до офиса`, leaveOffset: commuteMinutes + 5
         })).sort((a, b) => a.leaveOffset - b.leaveOffset);
       }
@@ -806,7 +805,7 @@
         const m = getMeeting();
         if (m.minutes === null) return hotel.commuteFull;
         const leave = toTime(m.minutes - hotel.leaveOffset);
-        return `К ${m.short} → выход в ${leave} · ${hotel.commuteShort}`;
+        return `К ${m.short} → выход в ${leave} · ${hotel.commuteFull}`;
       }
 
       function enterStep3() {
@@ -1740,11 +1739,11 @@
       }
 
       function renderHotelFeatures(hotel) {
-        const byTransport = hotel.commuteMode === 'transport' || hotel.commuteShort.includes('на транспорте');
-        const walkMinutes = Number(hotel.commuteShort.match(/\d+/)?.[0]);
-        const longerTrip = byTransport || walkMinutes > 10;
+        const byTransport = hotel.commuteMode === 'transport';
+        const commuteMinutes = Number(hotel.commuteFull.match(/\d+/)?.[0]);
+        const longerTrip = byTransport || commuteMinutes > 10;
         return `<ul class="hc-features">
-          ${getDestObj().office ? `<li class="${longerTrip ? 'hc-transit' : 'hc-walk'}" title="${esc(hotel.commuteShort)}">${icon(byTransport ? 'transport' : 'walk')} <span>${esc(hotel.commuteFull)}</span></li>` : ''}
+          ${getDestObj().office ? `<li class="${longerTrip ? 'hc-transit' : 'hc-walk'}">${icon(byTransport ? 'transport' : 'walk')} <span>${esc(hotel.commuteFull)}</span></li>` : ''}
           ${hotel.breakfast ? `<li>${icon('breakfast')} <span>Завтрак</span></li>` : ''}
         </ul>`;
       }
