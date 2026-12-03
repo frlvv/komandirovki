@@ -886,8 +886,8 @@
             <div class="cal-selection" aria-live="polite">
               <span class="cal-hint cal-roll"><span></span></span>
               <div class="cal-range-summary" aria-hidden="true">
-                <span class="cal-dates cal-roll"><span></span></span>
-                <span class="cal-nights cal-roll"><span></span></span>
+                <span class="cal-dates"></span>
+                <span class="cal-nights"></span>
               </div>
             </div>
             <div class="cal-actions">
@@ -944,6 +944,31 @@
         next.animate(frames(false), {duration:700});
       }
 
+      function updateCalendarNumbers(element, text, animate) {
+        const parts = text.split(/(\d+)/);
+        if (!element.hasChildNodes()) {
+          parts.forEach((part, index) => {
+            if (index % 2 === 0) {
+              element.append(document.createTextNode(part));
+            } else {
+              const number = document.createElement('span');
+              number.className = 'cal-number cal-roll';
+              number.append(document.createElement('span'));
+              element.append(number);
+            }
+          });
+        }
+
+        parts.forEach((part, index) => {
+          const node = element.childNodes[index];
+          if (node.nodeType === Node.TEXT_NODE) {
+            if (node.data !== part) node.data = part;
+          } else {
+            updateCalendarText(node, part, animate);
+          }
+        });
+      }
+
       function paintCalendar(panel, preview = null, animate = true, anchor = calendarSelection()[0]) {
         const [start, end] = calendarSelection();
         const grid = panel.querySelector('.cal-grid:not(.cal-grid-leaving)');
@@ -966,8 +991,8 @@
         const hasRange = Boolean(end);
         const hadRange = selection.hasAttribute('data-has-range');
         if (hasRange) {
-          updateCalendarText(summary.querySelector('.cal-dates'), tripDateRange(start, end), animate && hadRange);
-          updateCalendarText(summary.querySelector('.cal-nights'), pluralNights(end - start), animate && hadRange);
+          updateCalendarNumbers(summary.querySelector('.cal-dates'), tripDateRange(start, end), animate && hadRange);
+          updateCalendarNumbers(summary.querySelector('.cal-nights'), pluralNights(end - start), animate && hadRange);
         } else {
           updateCalendarText(hint, start ? tripDayText(start) + ' — обратно' : 'Выберите вылет', animate && !hadRange);
         }
