@@ -429,6 +429,7 @@
 
           flightTab: 'out', // 'out' | 'ret'
           reviewFlightEdit: null,
+          originalDates: null,
           showEarlierReturns: false,
           outFlightId: null,
           retFlightId: null,
@@ -663,6 +664,7 @@
         state.openPopover = null;
         state.infoTip = null;
         state.hoverFlightId = null;
+        state.originalDates = null;
       }
 
       const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -873,7 +875,8 @@
 
       function renderCalendarPopover() {
         const index = calendarMonthIndex(calendarSelection()[0]);
-        return `<div class="popover cal-pop align-right" data-popover="true" data-month="${index}" aria-label="Даты поездки">
+        const editingDates = state.openPopover === 'review-dates';
+        return `<div ${editingDates ? 'id="trip-date-calendar" role="dialog"' : ''} class="popover cal-pop align-right" data-popover="true" data-month="${index}" aria-label="Даты поездки">
           <div class="cal-head">
             <span class="cal-month cal-roll"><span>${calendarMonths[index].label}</span></span>
             <div class="cal-nav">
@@ -891,7 +894,10 @@
                 <span class="cal-nights cal-roll"><span></span></span>
               </div>
             </div>
-            <button type="button" class="btn-primary cal-save" data-action="save-dates">Выбрать</button>
+            <div class="cal-actions">
+              ${editingDates ? '<button type="button" class="btn-secondary" data-action="cancel-review-dates">Отмена</button>' : ''}
+              <button type="button" class="btn-primary cal-save" data-action="save-dates">${editingDates ? 'Сохранить' : 'Выбрать'}</button>
+            </div>
           </div>
         </div>`;
       }
@@ -1207,7 +1213,7 @@
         const content = `
           ${onProgressBar ? icon(outbound ? 'review-out' : 'review-back',24) : ''}
           ${renderCarrier(flight.airline, 'peek-carrier')}
-          <span class="step-peek-copy"><strong>${esc(route.join(' – '))}</strong><small>${flight.depart}–${flight.arrive}${onProgressBar ? '' : ' · ' + esc(flight.airline)}</small></span>`;
+          <span class="step-peek-copy"><strong>${esc(route.join(' – '))}</strong><small>${flight.depart}–${flight.arrive}</small></span>`;
         return onProgressBar ? renderStepPreviewCard(2, content, outbound ? 'out' : 'ret')
           : `<div class="step-peek-row">${content}</div>`;
       }
@@ -1224,6 +1230,24 @@
         return `<div class="journey-title-editor">
           <h1${id ? ` id="${id}"` : ''} class="home-trip-name"><span class="home-trip-placeholder" aria-hidden="true"></span><span class="home-trip-title-text">${esc(title)}</span></h1>
           ${canRename ? `<button type="button" class="home-edit-title review-date-trigger" aria-label="Изменить название поездки">${icon('edit',16)}</button>` : ''}
+        </div>`;
+      }
+
+      function renderDatePreview(label) {
+        return `<div class="step-peek-row review-old-date">${icon('date',20)}<span>${esc(label)}</span></div>`;
+      }
+
+      function renderTripDates(canEdit, originalDates = state.originalDates) {
+        const open = state.openPopover === 'review-dates';
+        const current = tripDateRange(state.startDay, state.endDay);
+        const previous = originalDates ? tripDateRange(...originalDates) : '';
+        const content = `${icon('date')} <span>${esc(current)}</span>`;
+        const dates = canEdit ? `<button class="trip-date-value" type="button" data-action="open-pop" data-pop="review-dates"
+          aria-haspopup="dialog" aria-controls="trip-date-calendar" aria-expanded="${open}">${content}</button>`
+          : `<span class="trip-date-value">${content}</span>`;
+        return `<div class="trip-date-meta">
+          ${markReviewChange(dates, previous && previous !== current ? renderDatePreview(previous) : '', 'trip-dates', 'date')}
+          ${open ? renderCalendarPopover() : ''}
         </div>`;
       }
 
@@ -1252,14 +1276,9 @@
           <div class="trip-heading">
             <div class="review-heading-line">
               ${renderTripTitle(state.goal || 'Командировка')}
-              ${editingTrip ? `<div class="review-dates-editor">
-                <button type="button" class="review-date-trigger" data-action="open-pop" data-pop="review-dates"
-                  aria-label="Изменить даты" title="Изменить даты" aria-expanded="${state.openPopover === 'review-dates'}">${icon('edit',16)}</button>
-                ${state.openPopover === 'review-dates' ? renderCalendarPopover() : ''}
-              </div>` : ''}
             </div>
             <div class="trip-meta"><span>${icon('route')} <span class="trip-meta-route" title="${esc(state.origin)} – ${esc(state.dest)}">${esc(state.origin)} – ${esc(state.dest)}</span></span>
-              <span>${icon('date')} ${getShortDates()}</span></div>
+              ${renderTripDates(true, editingTrip && approvedTrip ? [approvedTrip.trip.startDay, approvedTrip.trip.endDay] : state.originalDates)}</div>
           </div>
           <div class="journey-step-shell">
             <nav class="steps-bar speed-steps" aria-label="Шаги командировки">
@@ -2155,25 +2174,23 @@
       function renderApprovalChanges(entry, previous) {
         const changes = new Map((entry.changes || []).map(([field,from,to]) => [field,{from,to}]));
         const directions = [
-          ['out', 'Рейс туда', 'Изменён рейс туда', 'review-out', 'startDay', 'Изменена дата вылета'],
-          ['ret', 'Рейс обратно', 'Изменён рейс обратно', 'review-back', 'endDay', 'Изменена дата возвращения']
+          ['out', 'Рейс туда', 'Изменён рейс туда', 'review-out'],
+          ['ret', 'Рейс обратно', 'Изменён рейс обратно', 'review-back']
         ];
-        const items = directions.flatMap(([tab,field,label,glyph,dayKey,dateLabel]) => {
+        const items = directions.flatMap(([tab,field,label,glyph]) => {
           const change = changes.get(field);
-          const dayChanged = changes.has('Даты') && previous && entry.trip[dayKey] !== previous[dayKey];
-          if (!change && !dayChanged) return [];
-          return [{label: change ? label : dateLabel, glyph,
-            from: renderHistoryFlight(previous, tab, change?.from),
-            to: renderHistoryFlight(entry.trip, tab, change?.to)}];
+          if (!change) return [];
+          return [{label, glyph, from:renderHistoryFlight(previous, tab, change.from),
+            to:renderHistoryFlight(entry.trip, tab, change.to)}];
         });
         if (changes.has('Проживание')) {
           const {from,to} = changes.get('Проживание');
           items.push({label:'Изменено проживание', glyph:'review-hotel',
             from:renderHistoryHotel(previous, from), to:renderHistoryHotel(entry.trip, to)});
         }
-        if (changes.has('Даты') && !previous) {
+        if (changes.has('Даты')) {
           const {from,to} = changes.get('Даты');
-          items.push({label:'Изменены даты', glyph:'date', from:esc(from), to:esc(to)});
+          items.unshift({label:'Изменены даты поездки', glyph:'date', from:esc(from), to:esc(to)});
         }
         return items.map(({label,glyph,from,to}) => `<details class="trip-history-change" data-change="${entry.sentAt}-${glyph}">
           <summary>${icon(glyph,20)}<span>${label}</span>${ICON.chevron}</summary>
@@ -2249,7 +2266,7 @@
           <header class="trip-page-intro">
             ${renderTripTitle(state.goal || 'Командировка','trip-page-title',record.ownerId === employee.id)}
             <div class="trip-meta"><span>${icon('route')} ${esc(record.trip.origin)} – ${esc(record.trip.dest)}</span>
-              <span>${icon('date')} ${tripDateRange(record.trip.startDay,record.trip.endDay)}</span></div>
+              ${renderTripDates(record.ownerId === employee.id, [record.trip.startDay, record.trip.endDay])}</div>
             <nav class="trip-page-actions" aria-label="Командировка">
               <button type="button" class="trip-page-pill" data-action="trip-history" aria-haspopup="dialog">
                 ${icon(completed ? 'status-paid' : 'status-awaiting',24)}
@@ -2509,12 +2526,12 @@
         const baseline = currentApproval.trip;
         const trip = snapshot();
         const changes = tripChanges(baseline, trip);
-        const count = changes.filter(([field]) => ['Рейс туда','Рейс обратно','Проживание'].includes(field)).length;
+        const count = changes.filter(([field]) => ['Рейс туда','Рейс обратно','Проживание','Даты'].includes(field)).length;
         return {trip, changes, count};
       }
 
       function renderTripPageDraft(count, trip) {
-        const amount = ['','одно изменение','два изменения','три изменения'][count];
+        const amount = ['','одно изменение','два изменения','три изменения','четыре изменения'][count];
         const text = `Внесено ${amount}, можете внести ещё`;
         const needReason = trip.overrun.hasOver && !currentApproval.trip.overrun?.hasOver;
         return `<footer class="trip-page-draft">
@@ -3318,8 +3335,7 @@
         const titleStyle = getComputedStyle(title);
         titleMeasure.font = `${titleStyle.fontWeight} 48px ${titleStyle.fontFamily}`;
         const titleWidthAt48 = titleMeasure.measureText(titleText).width;
-        const titleControls = (hero.querySelector('.home-edit-title') ? 44 : 0)
-          + (hero.querySelector('.review-dates-editor') ? 44 : 0);
+        const titleControls = hero.querySelector('.home-edit-title') ? 44 : 0;
         const fullFont = narrow ? 31 : Math.min(48, Math.max(31, window.innerWidth * .04));
         const compactFont = fullFont - (narrow ? 10 : 16);
         const headingWidth = (width, font) => Math.min(
@@ -3805,6 +3821,7 @@
 
       function clearTripSelections() {
         state.reviewFlightEdit = null;
+        state.originalDates = null;
         state.outFlightId = null;
         state.retFlightId = null;
         state.hoverFlightId = null;
@@ -3985,10 +4002,18 @@
         } else if (action === 'cal-day') {
           selectCalendarDay(Number(target.dataset.day));
           paintCalendar(target.closest('.cal-pop'));
+        } else if (action === 'cancel-review-dates') {
+          state.dateDraft = null;
+          state.openPopover = null;
+          render();
+          document.querySelector('[data-pop="review-dates"]')?.focus({preventScroll:true});
         } else if (action === 'save-dates') {
           const [start, end] = state.dateDraft ?? [];
           if (!start || !end) return;
-          if (editingTrip && state.openPopover === 'review-dates') {
+          if (state.openPopover === 'review-dates') {
+            if (state.step !== 4 && (start !== state.startDay || end !== state.endDay)) {
+              state.originalDates ??= [state.startDay, state.endDay];
+            }
             state.startDay = start;
             state.endDay = end;
             state.dateDraft = null;
