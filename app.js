@@ -2459,7 +2459,8 @@
         bookingPicker = picker;
         if (step === 2) {
           state.flightTab = tab;
-          state.extraFlights = {...state.extraFlights};
+          state.showEarlierReturns = false;
+          state.extraFlights = {[tab]:false};
         } else {
           state.hotelMapCollapsed = false;
           state.hotelFilter = 'all';
