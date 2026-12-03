@@ -1593,6 +1593,7 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
 }
 .review-old-variant.step-peek {
   display: grid;
+  text-align: left;
   row-gap: 6px;
   padding: 12px;
   left: 0;
