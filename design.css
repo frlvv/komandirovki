@@ -1069,6 +1069,9 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
 .review-stay-information > div:first-child > .review-changed > strong { font-weight: 400; }
 .review-stay .review-stay-dates { display: flex; flex-wrap: wrap; align-self: end; gap: 8px 18px; margin-top: 4px; }
 .review-stay .review-stay-information > div:first-child { align-content: start; gap: 6px; }
+.review-stay-dates:has(> div:first-child > .review-changed):has(> div:last-child > .review-changed) {
+  gap: 34px 50px;
+}
 .review-stay .review-stay-dates > div { row-gap: 2px; }
 .review-stay .trip-stay-room { margin-top: 6px; }
 .trip-stay-commute .ui-icon { flex: none; filter: grayscale(1); }
@@ -1588,41 +1591,53 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
 }
 .review-old-variant.step-peek {
   display: grid;
-  row-gap: 8px;
-  padding: 8px;
+  row-gap: 6px;
+  padding: 12px;
   left: 0;
   top: auto;
   bottom: var(--review-peek-bottom, calc(50% + 24px));
-  width: min(300px, calc(100vw - 48px));
-  transform: translateY(3px);
+  width: max-content;
+  max-width: min(300px, calc(100vw - 32px));
+  box-shadow: 0 0 40px rgb(0 0 0 / 8%);
+  transform-origin: center bottom;
+  transform: translateY(28px) scale(.88) rotate(2deg);
+  transition: transform 290ms cubic-bezier(.35,0,.7,1), opacity 250ms ease, visibility 0s linear 290ms;
 }
 .review-changed-route,
 .review-changed-value[data-badge-above] { --review-peek-bottom: calc(100% + 35px); }
-.review-changed-route > .review-old-variant.step-peek { left: 50%; translate: -50% 0; }
-.review-stay .review-old-variant.step-peek { width: min(280px, 53vw); }
+:is(.review-changed-route,.review-changed-value[data-badge-above]) > .review-old-variant.step-peek {
+  left: 50%;
+  translate: -50% 0;
+}
 .review-changed:is(:hover,:focus-within) > .review-old-variant {
   visibility: visible;
   opacity: 1;
-  transform: translateY(0);
+  transform: translateY(0) scale(1) rotate(0);
+  transition: transform 390ms cubic-bezier(.18,.92,.3,1.14), opacity 150ms ease, visibility 0s;
 }
 .review-old-title {
-  display: block;
-  padding-inline: 8px;
-  color: var(--ink-secondary);
+  color: rgb(17 17 17 / 40%);
   font: 400 14px/18px var(--font);
 }
 .review-old-variant .step-peek-copy { display: grid; row-gap: 2px; }
-.review-old-variant .step-peek-row { padding: 12px; gap: 12px; border-radius: 16px; background: var(--surface); box-shadow: 0 0 20px rgb(0 0 0 / 8%); font: 400 14px/18px var(--font); }
+.review-old-variant .step-peek-row {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 0;
+  background: transparent;
+  font: 400 14px/18px var(--font);
+  overflow-wrap: anywhere;
+}
 .review-old-variant .step-peek-row :is(strong,small) { font: inherit; }
-.review-old-text { display: block; }
+.review-old-variant .step-peek-row small { color: rgb(17 17 17 / 40%); }
+.review-old-variant .review-old-text { display: block; }
 .review-changed-value[data-badge-above] > .review-change-label {
   top: -5px;
-  left: 0;
-  translate: 0 -85%;
+  left: 50%;
+  translate: -50% -85%;
 }
-.review-stay-dates > div:not(:last-child) .review-changed-value[data-badge-above] > .review-change-label {
-  left: auto;
-  right: 0;
+@media (prefers-reduced-motion: reduce) {
+  .review-changed > .review-old-variant.step-peek { transform: none; transition: none; }
 }
 
 .review-heading-line {
@@ -1665,7 +1680,6 @@ button.trip-date-value:is(:hover,[aria-expanded="true"]) { color: var(--blue); }
 .review-changed-date > .review-change-label { position: relative; inset: auto; translate: none; }
 .review-changed-date > .review-old-variant.step-peek {
   grid-column: 2; left: 50%; bottom: calc(100% + 8px); translate: -50% 0;
-  width: max-content; min-width: 154px;
 }
 .trip-date-meta:has(.cal-pop) .review-old-variant { visibility: hidden; opacity: 0; }
 .cal-actions { display: flex; gap: 8px; }
@@ -2029,7 +2043,7 @@ button.trip-date-value:is(:hover,[aria-expanded="true"]) { color: var(--blue); }
   color: #777; list-style: none; cursor: pointer; text-align: center;
 }
 .trip-history-change > summary::-webkit-details-marker { display: none; }
-.trip-history-change > summary > .ui-icon:first-child { opacity: .56; }
+.trip-history-change > summary > .ui-icon:first-child { filter: brightness(0); opacity: .38; }
 .trip-history-change > summary > .ui-icon:last-child {
   position: absolute; right: 12px; opacity: .55; transition: transform 170ms ease;
 }
@@ -2239,9 +2253,6 @@ button.trip-date-value:is(:hover,[aria-expanded="true"]) { color: var(--blue); }
 .review-changed-value[data-badge-centered] > .review-change-label {
   top: -8px; left: 50%; translate: -50% -100%;
 }
-.review-changed-value[data-badge-centered] > .review-old-variant {
-  left: 50%; translate: -50% 0;
-}
 
 .hotels-layout .hotel-card .hc-features {
   flex-wrap: nowrap; gap: clamp(6px, 1.2vw, 12px); min-width: 0;
@@ -2290,7 +2301,6 @@ body:has(#help-dialog.trip-sent-dialog[open]) #app .trip-continuation { visibili
   top: 0; translate: -50% -85%;
 }
 .review-changed-route:has(.review-carrier) > :is(.review-change-label,.review-old-variant) { grid-area: 1 / 4 / 2 / 5; }
-.trip-history-change > summary > .ui-icon[src$="/date.svg"] { filter: grayscale(1); }
 .review-changed-route > .review-flight-route { grid-template-columns: subgrid; }
 
 .flight-module .flight-route .flight-card-face { padding-inline: clamp(20px, 3.3cqi, 28px); }

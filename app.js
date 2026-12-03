@@ -575,12 +575,7 @@
           const label = field.querySelector(':scope > .review-change-label');
           if (!card || !label?.offsetWidth) return null;
           const bounds = field.getBoundingClientRect();
-          let right = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight);
-          const date = field.closest('.review-stay-dates > div');
-          const nextDate = date?.nextElementSibling?.getBoundingClientRect();
-          if (nextDate && Math.abs(nextDate.top - date.getBoundingClientRect().top) < 2) {
-            right = Math.min(right, nextDate.left - 8);
-          }
+          const right = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight);
           return [field, bounds.right + 16 + label.offsetWidth > right];
         });
         for (const [field, above] of placements.filter(Boolean)) field.toggleAttribute('data-badge-above', above);
@@ -1600,8 +1595,8 @@
                     <span class="trip-stay-room">${esc(hotel.roomType || (hotel.id === 'alt' ? 'Студия' : 'Стандартный номер'))}</span>
                   </div>
                   <div class="review-stay-dates">
-                    <div>${markReviewChange(`<strong>${tripDayText(state.startDay)}</strong>`,before && before.startDay !== state.startDay ? renderPreviousText(tripDayText(before.startDay)) : '', 'hotel-check-in')}<span>Заезд с ${hotel.checkIn || '14:00'}</span></div>
-                    <div>${markReviewChange(`<strong>${tripDayText(state.endDay)}</strong>`,before && before.endDay !== state.endDay ? renderPreviousText(tripDayText(before.endDay)) : '', 'hotel-check-out')}<span>Выезд до ${hotel.checkOut || '12:00'}</span></div>
+                    <div>${markReviewChange(`<strong>${tripDayText(state.startDay)}</strong>`,before && before.startDay !== state.startDay ? renderPreviousText(tripDayText(before.startDay)) : '', 'hotel-check-in', 'value', true)}<span>Заезд с ${hotel.checkIn || '14:00'}</span></div>
+                    <div>${markReviewChange(`<strong>${tripDayText(state.endDay)}</strong>`,before && before.endDay !== state.endDay ? renderPreviousText(tripDayText(before.endDay)) : '', 'hotel-check-out', 'value', true)}<span>Выезд до ${hotel.checkOut || '12:00'}</span></div>
                   </div>
                 </div>
               </div>`}
