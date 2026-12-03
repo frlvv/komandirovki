@@ -160,7 +160,7 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
 .review-booking{display:grid;gap:4px;min-width:0;filter:drop-shadow(0 0 20px #0000000f)}
 .review-booking:has(.review-flight) { align-self: start; }
 .review-booking-card,.review-booking-total,.review-justification{background:#fff}
-.review-booking-card{display:grid;gap:16px;padding:16px;border-radius:20px 20px 8px 8px}
+.review-booking-card{display:grid;align-content:start;gap:16px;padding:16px;border-radius:20px 20px 8px 8px}
 .review-booking-card header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .review-booking-card h2,.review-justification h2,.trip-status-card h1{font:500 24px/30px var(--display);margin:0}
 .review-booking-card .text-action{color:#4e8ef8;font-size:16px;line-height:18px}
@@ -1517,6 +1517,9 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
   translate: -50% -75%;
 }
 .review-old-variant.step-peek {
+  display: grid;
+  row-gap: 8px;
+  padding: 8px;
   left: 0;
   top: auto;
   bottom: var(--review-peek-bottom, calc(50% + 24px));
@@ -1534,10 +1537,11 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
 }
 .review-old-title {
   display: block;
-  padding: 5px 8px 7px;
+  padding-inline: 8px;
   color: var(--ink-secondary);
   font: 500 13px/16px var(--font);
 }
+.review-old-variant .step-peek-row > div { display: grid; row-gap: 2px; line-height: 1.25; }
 .review-old-text { display: block; }
 .review-changed-value[data-badge-above] > .review-change-label {
   top: -5px;
