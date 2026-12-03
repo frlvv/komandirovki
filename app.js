@@ -559,13 +559,14 @@
       function markReviewChange(content, previous, key, style = 'value', badgeAbove = false) {
         if (!previous) return content;
         const id = 'old-variant-' + key;
+        const label = `<span class="review-change-label" aria-hidden="true">
+          <span class="review-change-pill"><span class="review-change-icon"></span><span>Что изменилось</span></span>
+        </span>`;
+        const preview = `<div class="step-peek review-old-variant" id="${id}" role="tooltip">
+          <strong class="review-old-title">Старый вариант</strong>${previous}
+        </div>`;
         return `<div class="review-changed review-changed-${style}"${badgeAbove ? ' data-badge-above data-badge-centered' : ''} tabindex="0" aria-describedby="${id}">
-          ${content}<span class="review-change-label" aria-hidden="true">
-            <span class="review-change-pill"><span class="review-change-icon"></span><span>Что изменилось</span></span>
-          </span>
-          <div class="step-peek review-old-variant" id="${id}" role="tooltip">
-            <strong class="review-old-title">Старый вариант</strong>${previous}
-          </div>
+          ${content}${style === 'date' ? `<div class="review-date-change-details">${label}${preview}</div>` : label + preview}
         </div>`;
       }
 
@@ -897,12 +898,20 @@
         </div>`;
       }
 
+      function calendarRangeFrom(anchor, day) {
+        return [Math.min(anchor, day), Math.max(anchor, day)];
+      }
+
       function selectCalendarDay(day) {
         const [start, end] = calendarSelection();
         if (day === start) state.dateDraft = [end, null];
         else if (day === end) state.dateDraft = [start, null];
-        else if (!start || end) state.dateDraft = [day, null];
-        else state.dateDraft = [Math.min(start, day), Math.max(start, day)];
+        else if (!start) state.dateDraft = [day, null];
+        else if (!end) state.dateDraft = calendarRangeFrom(start, day);
+        else if (state.openPopover === 'review-dates') {
+          const anchor = day - start <= end - day ? end : start;
+          state.dateDraft = calendarRangeFrom(anchor, day);
+        } else state.dateDraft = [day, null];
       }
 
       function updateCalendarText(element, text, animate, direction = 1) {
@@ -1017,17 +1026,24 @@
           return button && view.contains(button) ? Number(button.dataset.day) : null;
         };
         let dragStart = null;
+        let dragAnchor = null;
         let dragPointer = null;
         view.addEventListener('pointerdown', event => {
           if (!event.isPrimary || event.button !== 0) return;
           dragStart = dayAt(event.target);
+          dragAnchor = dragStart;
+          const [start, end] = calendarSelection();
+          if (state.openPopover === 'review-dates' && end) {
+            if (dragStart === start) dragAnchor = end;
+            if (dragStart === end) dragAnchor = start;
+          }
           dragPointer = event.pointerId;
         });
         view.addEventListener('pointermove', event => {
           const day = dayAt(document.elementFromPoint(event.clientX,event.clientY));
           if (dragStart && event.pointerId === dragPointer && event.buttons === 1 && day && day !== dragStart) {
             if (!view.hasPointerCapture(event.pointerId)) view.setPointerCapture(event.pointerId);
-            paintCalendar(panel, day, false, dragStart);
+            paintCalendar(panel, day, false, dragAnchor);
             return;
           }
           const [start, end] = calendarSelection();
@@ -1037,17 +1053,17 @@
           if (dragPointer !== event.pointerId) return;
           const captured = view.hasPointerCapture(event.pointerId);
           const day = captured ? dayAt(document.elementFromPoint(event.clientX,event.clientY)) : null;
-          if (event.type === 'pointerup' && day && day !== dragStart) {
-            state.dateDraft = [Math.min(dragStart, day), Math.max(dragStart, day)];
+          if (event.type === 'pointerup' && day && day !== dragStart && day !== dragAnchor) {
+            state.dateDraft = calendarRangeFrom(dragAnchor, day);
           }
           if (captured) paintCalendar(panel);
-          dragStart = dragPointer = null;
+          dragStart = dragAnchor = dragPointer = null;
         }
         view.addEventListener('pointerup', finishDrag);
         view.addEventListener('pointercancel', finishDrag);
         view.addEventListener('pointerleave', () => {
           if (dragPointer === null || !view.hasPointerCapture(dragPointer)) {
-            dragStart = dragPointer = null;
+            dragStart = dragAnchor = dragPointer = null;
             paintCalendar(panel, null, false);
           }
         });
@@ -1228,10 +1244,6 @@
         </div>`;
       }
 
-      function renderDatePreview(label) {
-        return `<div class="step-peek-row review-old-date">${icon('date',20)}<span>${esc(label)}</span></div>`;
-      }
-
       function renderTripDates(canEdit, originalDates = state.originalDates) {
         const open = state.openPopover === 'review-dates';
         const current = tripDateRange(state.startDay, state.endDay);
@@ -1241,7 +1253,7 @@
           aria-haspopup="dialog" aria-controls="trip-date-calendar" aria-expanded="${open}">${content}</button>`
           : `<span class="trip-date-value">${content}</span>`;
         return `<div class="trip-date-meta">
-          ${markReviewChange(dates, previous && previous !== current ? renderDatePreview(previous) : '', 'trip-dates', 'date')}
+          ${markReviewChange(dates, previous && previous !== current ? renderPreviousText(previous) : '', 'trip-dates', 'date')}
           ${open ? renderCalendarPopover() : ''}
         </div>`;
       }
