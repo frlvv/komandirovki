@@ -429,6 +429,7 @@
           searchError: { dest: false, dates: false },
 
           flightTab: 'out', // 'out' | 'ret'
+          reviewFlightEdit: null,
           showEarlierReturns: false,
           outFlightId: null,
           retFlightId: null,
@@ -600,8 +601,10 @@
           ${markReviewChange(value,renderPreviousText(display(before)),encodeURIComponent(field))}</div>`;
       }
 
-      const statusClock = new Intl.DateTimeFormat('ru-RU', {timeZone:'Europe/Moscow', day:'numeric', month:'long', hour:'2-digit', minute:'2-digit'});
-      const statusDate = value => statusClock.format(new Date(value)).replace(' в ', ', ');
+      const historyTimeZone = 'Europe/Moscow';
+      const historyClock = new Intl.DateTimeFormat('ru-RU', {timeZone:historyTimeZone, hour:'2-digit', minute:'2-digit'});
+      const historyDay = new Intl.DateTimeFormat('ru-RU', {timeZone:historyTimeZone, day:'numeric', month:'long'});
+      const historyDayKey = new Intl.DateTimeFormat('ru-RU', {timeZone:historyTimeZone, dateStyle:'short'});
 
       function reviewSchedule(now) {
         const moscowOffset = 3 * 3600000;
@@ -1532,7 +1535,9 @@
           const displayedDate = markReviewChange(flightDate, oldDay && oldDay !== day ? renderPreviousText(date(oldDay)) : '', key + '-date');
           const route = renderReviewFlightRoute(item, from, to, glyph, day);
           return `<div class="review-flight">
-            <div class="review-flight-head">${displayedDate}${tripPage ? tripPageEdit(2, outbound ? 'out' : 'ret', 'Изменить рейс') : ''}</div>
+            <div class="review-flight-head">${displayedDate}${tripPage
+              ? tripPageEdit(2, outbound ? 'out' : 'ret', 'Изменить рейс')
+              : `<button type="button" class="text-action" data-action="edit-review-flight" data-tab="${outbound ? 'out' : 'ret'}">Изменить рейс</button>`}</div>
             ${markReviewChange(route,previous,key,'route')}
           </div>`;
         };
@@ -1547,7 +1552,7 @@
         return `<div class="review-booking-stack">
           <section class="review-booking" aria-labelledby="review-itinerary-title">
             <div class="review-booking-card">
-              <header><h2 id="review-itinerary-title">Билеты</h2>${edit(2)}</header>
+              <header><h2 id="review-itinerary-title">Билеты</h2></header>
               ${contextualChange(changes, 'Маршрут')}${before ? '' : contextualChange(changes, 'Даты')}
               ${contextualChange(changes, 'Цель поездки')}
               ${contextualChange(changes, 'Время встречи', value => MEETING_OPTIONS.find(option => option.id === value)?.label || value)}
@@ -2053,19 +2058,23 @@
 
       function renderStepContinuation() {
         const onFlights = state.step === 2;
-        const ready = onFlights ? getOutFlight() && getRetFlight() : getHotel();
-        const action = onFlights ? 'go-step-3' : 'go-step-5';
+        const editingFlight = onFlights && state.reviewFlightEdit !== null;
+        const offerHotel = onFlights && !editingFlight;
+        const ready = onFlights ? getOutFlight() && getRetFlight()
+          && (!editingFlight || state.reviewFlightEdit === 'selected') : getHotel();
+        const action = offerHotel ? 'go-step-3' : 'go-step-5';
+        const label = editingFlight ? 'Вернуться к сводке' : offerHotel ? 'Перейти к отелям' : 'Перейти к сводке';
         const key = onFlights ? [state.outFlightId, state.retFlightId].join(':') : state.hotelId;
         return `
-          ${ready ? `<div class="trip-continuation${onFlights ? ' has-hotel-skip' : ''}" data-avatar-mood="${onFlights ? 'neutral' : 'happy'}" data-assistant-key="${esc(action + ':' + (key || ''))}">
+          ${ready ? `<div class="trip-continuation${offerHotel ? ' has-hotel-skip' : ''}" data-avatar-mood="${onFlights ? 'neutral' : 'happy'}" data-assistant-key="${esc(action + ':' + (key || ''))}">
             <span class="trip-avatar" aria-hidden="true"></span>
             <div class="trip-assistant">
-              <p class="trip-assistant-message" role="status">${onFlights ? 'Билеты выбраны. Можете их проверить и&nbsp;перейти к&nbsp;отелям' : 'Отель выбран. Можно проверить поездку.'}</p>
-              ${onFlights ? '<div class="assistant-trip-options"><button type="button" class="btn-secondary" data-action="skip-hotel">Отель не нужен</button>' : ''}
+              <p class="trip-assistant-message" role="status">${editingFlight ? 'Рейс выбран. Можно вернуться к сводке' : onFlights ? 'Билеты выбраны. Можете их проверить и&nbsp;перейти к&nbsp;отелям' : 'Отель выбран. Можно проверить поездку.'}</p>
+              ${offerHotel ? '<div class="assistant-trip-options"><button type="button" class="btn-secondary" data-action="skip-hotel">Отель не нужен</button>' : ''}
               <button type="button" class="btn-primary" data-action="${action}">
-                ${onFlights ? 'Перейти к отелям' : 'Перейти к сводке'}
+                ${label}
               </button>
-              ${onFlights ? '</div>' : ''}
+              ${offerHotel ? '</div>' : ''}
             </div>
           </div>` : ''}
           ${editingTrip ? '<div class="trip-edit-cancel"><button type="button" class="btn-secondary" data-action="cancel-trip-edit">Отменить редактирование</button></div>' : ''}
@@ -2171,26 +2180,33 @@
         </details>`).join('');
       }
 
-      function renderApprovalRecord(entry) {
-        const row = (glyph, done, title, caption, extra = '') => {
+      function approvalHistoryEvents(entry) {
+        const row = (at, glyph, done, title, caption, extra = '') => {
           const text = `<span class="trip-status-text"><strong>${title}</strong><span>${caption}</span></span>`;
           const rowContent = `<span class="trip-status-icon${done ? ' done' : ''}">${icon(glyph,24)}</span>${text}`;
-          if (!extra) return `<div class="trip-status-row">${rowContent}</div>`;
-          return `<details class="trip-status-check-details" ${state.statusChecksOpen ? 'open' : ''}>
+          if (!extra) return {at, content:`<div class="trip-status-row">${rowContent}</div>`};
+          return {at, content:`<details class="trip-status-check-details" ${state.statusChecksOpen ? 'open' : ''}>
             <summary class="trip-status-row">${rowContent}<span class="trip-history-chevron">${ICON.chevron}</span></summary>
             ${extra}
-          </details>`;
+          </details>`};
         };
+        const timed = (person, at) => `${esc(person)} · ${historyClock.format(at)}`;
+        const bookedAt = entry.bookedAt ?? entry.acceptedAt ?? entry.sentAt;
         if (entry.directExchange) {
-          return row('status-paid', true, 'Замена оформлена без повторного согласования',
-            esc(entry.submittedBy) + ' · ' + statusDate(entry.bookedAt));
+          return [row(bookedAt, 'status-paid', true, 'Замена оформлена без повторного согласования',
+            timed(entry.submittedBy, bookedAt))];
         }
         const approved = entry.result === 'approved';
         const edited = entry.changes.length > 0;
-        const nextWorkday = entry.reviewAt > entry.sentAt;
-        const approvalTiming = approved
-          ? statusDate(entry.acceptedAt)
-          : nextWorkday ? 'В следующий рабочий день' : 'Занимает примерно 2 часа';
+        const created = row(entry.sentAt, 'status-created', true, edited ? 'Изменения внесены в заявку' : 'Заявка создана',
+          timed(entry.submittedBy, entry.sentAt));
+        if (entry.result === 'withdrawn') {
+          const at = entry.withdrawnAt ?? entry.sentAt;
+          return [created, row(at, 'status-awaiting', false, 'Заявка отозвана', timed(entry.submittedBy, at))];
+        }
+        const approvalAt = approved ? entry.acceptedAt ?? entry.sentAt : entry.sentAt;
+        const approvalCaption = approved ? timed(entry.manager, approvalAt) :
+          esc(entry.manager) + ' · ' + (entry.reviewAt > entry.sentAt ? 'В следующий рабочий день' : 'Занимает примерно 2 часа');
         const {flightOver, hotelOver} = entry.trip.overrun;
         const checks = [
           ...(edited ? ['Повторное согласование поездки'] : flightOver || hotelOver ? ['Согласование командировки'] : []),
@@ -2200,17 +2216,15 @@
         const checkList = checks.length > 1
           ? `<ul class="trip-status-checks${approved ? ' done' : ''}">${checks.map(text => `<li>${approved ? ICON.check : '<i aria-hidden="true"></i>'}${text}</li>`).join('')}</ul>`
           : '';
-        return `
-          ${row('status-created', true, edited ? 'Изменения внесены в заявку' : 'Заявка создана', esc(entry.submittedBy) + ' · ' + statusDate(entry.sentAt))}
-          ${entry.result === 'withdrawn' ? row('status-awaiting',false,'Заявка отозвана',esc(entry.submittedBy) + ' · ' + statusDate(entry.withdrawnAt)) : `
-          ${row(approved ? 'status-approved' : 'status-awaiting', approved,
+        return [
+          created,
+          row(approvalAt, approved ? 'status-approved' : 'status-awaiting', approved,
             approved ? (edited ? 'Изменения согласованы' : 'Поездка согласована') : (edited ? 'Ожидаем повторное согласование' : 'Ожидаем согласование'),
-            esc(entry.manager) + ' · ' + approvalTiming,
-            checkList)}
-          ${row(approved ? 'status-paid' : 'status-booking', approved,
+            approvalCaption, checkList),
+          row(bookedAt, approved ? 'status-paid' : 'status-booking', approved,
             approved ? (edited ? 'Бронирования обновлены' : (entry.trip.hotelId ? 'Билеты и проживание оплачены' : 'Билеты оплачены')) : (edited ? 'Обновление бронирований' : 'Бронирование и оплата'),
-            approved ? 'Автоматически · ' + statusDate(entry.bookedAt) : 'Автоматически после согласования')}`}
-        `;
+            approved ? timed('Автоматически', bookedAt) : 'Автоматически после согласования')
+        ];
       }
 
       function tripPageEdit(step, tab, label, secondary = false) {
@@ -2251,12 +2265,22 @@
         const entries = [...new Map([...approvalHistory, approvedTrip, record].filter(Boolean)
           .map(entry => [entry.sentAt,entry])).values()].sort((a,b) => a.sentAt - b.sentAt);
         let previousApprovedTrip;
-        const timeline = entries.map(entry => {
-          const content = renderApprovalChanges(entry, previousApprovedTrip) + renderApprovalRecord(entry);
+        const events = entries.flatMap(entry => {
+          const content = renderApprovalChanges(entry, previousApprovedTrip);
           if (entry.result === 'approved') previousApprovedTrip = entry.trip;
-          return content;
-        }).join('');
-        return `<div class="trip-page-history">${timeline}</div>`;
+          const rows = approvalHistoryEvents(entry);
+          return content ? [{at:entry.sentAt, content}, ...rows] : rows;
+        }).sort((a,b) => a.at - b.at);
+        const groups = new Map();
+        for (const {at,content} of events) {
+          const key = historyDayKey.format(at);
+          if (!groups.has(key)) groups.set(key, {label:historyDay.format(at), rows:[]});
+          groups.get(key).rows.push(content);
+        }
+        return `<div class="trip-page-history">${[...groups.values()].map(({label,rows}) =>
+          `<section class="trip-history-day" aria-label="${label}">
+            <h3>${label}</h3>${rows.join('')}
+          </section>`).join('')}</div>`;
       }
 
       function tripDocumentsContent() {
@@ -3331,7 +3355,8 @@
         set('hero-bar-width', Math.max(0, barRight - barLeft));
         set('hero-bar-height', interpolate(fullBarHeight,compactBarHeight));
         const controls = workspace.querySelector('.flight-direction-dock, .hotel-search-tools');
-        set('flight-timeline-top', controlsTop + (controls?.offsetHeight || 0) + 4);
+        const controlGap = controls ? parseFloat(getComputedStyle(controls).marginBottom) || 0 : 0;
+        set('flight-timeline-top', controlsTop + (controls?.offsetHeight || 0) + controlGap);
         const mapShell = workspace.querySelector('.has-map .map-shell');
         if (mapShell) updateHotelMapFrame(mapShell);
       }
@@ -3350,6 +3375,7 @@
       function navigateJourneyStep(next) {
         if (next === 5 && !getHotel()) state.hotelStop = false;
         const changingStep = next !== state.step;
+        if (next !== 2) state.reviewFlightEdit = null;
         if (editingTrip && changingStep && next <= 3) visitedEditSections = true;
         const hasAssistant = window.tripAssistant.capture();
         if (changingStep) {
@@ -3765,6 +3791,7 @@
       });
 
       function clearTripSelections() {
+        state.reviewFlightEdit = null;
         state.outFlightId = null;
         state.retFlightId = null;
         state.hoverFlightId = null;
@@ -3992,6 +4019,11 @@
           if ((state.step === 4 && next !== 1) || (next > 1 && !isStep1Complete())) return;
           if (next >= 3 && (!getOutFlight() || !getRetFlight())) return;
           navigateJourneyStep(next);
+        } else if (action === 'edit-review-flight' && state.step === 5) {
+          state.flightTab = target.dataset.tab;
+          state.timelineCollapsed[state.flightTab] = true;
+          state.reviewFlightEdit = 'picking';
+          navigateJourneyStep(2);
         } else if (action === 'go-step-2') {
           navigateJourneyStep(2);
         } else if (action === 'go-step-3') {
@@ -4009,6 +4041,7 @@
           const outbound = action === 'pick-out';
           rememberSelectionClick(e, target);
           state[outbound ? 'outFlightId' : 'retFlightId'] = target.dataset.id;
+          if (state.reviewFlightEdit !== null) state.reviewFlightEdit = 'selected';
           cancelFlightPreview();
           state.reasonError = false;
           if (outbound && !getRetFlight()) activateFlightRoute('ret', true);
