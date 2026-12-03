@@ -561,17 +561,20 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
   box-shadow: none;
   border-radius: 0;
   transform: none;
-  transition: visibility 0s linear 150ms;
+  opacity: 1;
+  transition: visibility 0s linear 300ms;
 }
 .step-peek[data-peek="2"] { --peek-center: 16.6667%; }
 .step-peek[data-peek="3"] { --peek-center: 50%; }
 .step-peek[data-peek="5"] { --peek-center: 83.3333%; }
-.journey-step-shell:has([data-step="2"]:focus-visible):not(:has(.step-card:hover)) [data-peek="2"],
-.journey-step-shell:has([data-step="3"]:focus-visible):not(:has(.step-card:hover)) [data-peek="3"],
-.journey-step-shell:has([data-step="5"]:focus-visible):not(:has(.step-card:hover)) [data-peek="5"] {
+.journey-step-shell:has(.step-card[data-step="2"]:focus-visible):not(:has(.step-card:hover)) [data-peek="2"],
+.journey-step-shell:has(.step-card[data-step="3"]:focus-visible):not(:has(.step-card:hover)) [data-peek="3"],
+.journey-step-shell:has(.step-card[data-step="5"]:focus-visible):not(:has(.step-card:hover)) [data-peek="5"],
+.step-peek[data-peek]:focus-within {
   --peek-open: 1;
+  --peek-easing: cubic-bezier(.18,.92,.3,1.14);
   visibility: visible;
-  opacity: 1;
+  pointer-events: auto;
   transition-delay: 0s;
 }
 @media (hover: hover) {
@@ -579,8 +582,8 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
   .journey-step-shell:has([data-step="3"]:hover,[data-peek="3"]:hover) [data-peek="3"],
   .journey-step-shell:has([data-step="5"]:hover,[data-peek="5"]:hover) [data-peek="5"] {
     --peek-open: 1;
+    --peek-easing: cubic-bezier(.18,.92,.3,1.14);
     visibility: visible;
-    opacity: 1;
     pointer-events: auto;
     transition-delay: 0s;
   }
@@ -598,17 +601,23 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
   opacity: var(--peek-open, 0);
   transform: translateY(calc((1 - var(--peek-open, 0)) * -28px)) scale(calc(.88 + var(--peek-open, 0) * .12)) rotate(var(--peek-tilt));
   transform-origin: center top;
-  transition: transform 390ms cubic-bezier(.18,.92,.3,1.14), opacity 150ms ease;
+  text-align: left;
+  transition: transform calc(290ms + var(--peek-open, 0) * 100ms) var(--peek-easing, cubic-bezier(.35,0,.7,1)),
+    opacity calc(250ms - var(--peek-open, 0) * 100ms) ease;
 }
-.step-peek[data-peek] .step-peek-flight { grid-template-columns: 24px 24px minmax(0, 1fr); }
+.step-peek[data-peek] .step-peek-row:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.step-peek[data-peek="2"] .step-peek-row { grid-template-columns: 24px 24px minmax(0, 1fr); }
 .step-peek[data-peek] .step-peek-row + .step-peek-row {
   --peek-tilt: 4deg;
   transition-delay: calc(var(--peek-open, 0) * 45ms);
 }
-.step-peek[data-peek] .step-peek-row > div { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.step-peek[data-peek] .step-peek-copy { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .step-peek[data-peek] .step-peek-row :is(strong,small) { font: inherit; }
 .step-peek[data-peek] .step-peek-row small { color: rgb(17 17 17 / 40%); }
-.step-peek[data-peek] .step-peek-flight :is(.ui-icon,.peek-carrier) { width: 24px; height: 24px; }
+.step-peek[data-peek="2"] .step-peek-row :is(.ui-icon,.peek-carrier) { width: 24px; height: 24px; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .step-peek[data-peek] .step-peek-row:hover {
     position: relative; z-index: 1;
@@ -617,7 +626,7 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .step-peek[data-peek] .step-peek-row { transform: none; transition: none; }
+  .step-peek[data-peek], .step-peek[data-peek] .step-peek-row { transform: none; transition: none; }
 }
 .step-peek-row{
   display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;
@@ -1602,7 +1611,7 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
   color: var(--ink-secondary);
   font: 500 13px/16px var(--font);
 }
-.review-old-variant .step-peek-row > div { display: grid; row-gap: 2px; line-height: 1.25; }
+.review-old-variant .step-peek-copy { display: grid; row-gap: 2px; line-height: 1.25; }
 .review-old-text { display: block; }
 .review-changed-value[data-badge-above] > .review-change-label {
   top: -5px;

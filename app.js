@@ -1197,22 +1197,27 @@
         return `<div class="step-peek" id="step-peek-${stage}" data-peek="${stage}">${content}</div>`;
       }
 
+      function renderStepPreviewCard(stage, content, tab = '') {
+        return `<button type="button" class="step-peek-row" data-action="go-step" data-step="${stage}"${tab ? ` data-tab="${tab}"` : ''}>${content}</button>`;
+      }
+
       function renderFlightPreview(flight, outbound, trip = state, onProgressBar = false) {
         if (!flight) return '';
         const route = outbound ? [trip.origin, trip.dest] : [trip.dest, trip.origin];
-        return `<div class="step-peek-row${onProgressBar ? ' step-peek-flight' : ''}">
+        const content = `
           ${onProgressBar ? icon(outbound ? 'review-out' : 'review-back',24) : ''}
           ${renderCarrier(flight.airline, 'peek-carrier')}
-          <div><strong>${esc(route.join(' – '))}</strong><small>${flight.depart}–${flight.arrive}${onProgressBar ? '' : ' · ' + esc(flight.airline)}</small></div>
-        </div>`;
+          <span class="step-peek-copy"><strong>${esc(route.join(' – '))}</strong><small>${flight.depart}–${flight.arrive}${onProgressBar ? '' : ' · ' + esc(flight.airline)}</small></span>`;
+        return onProgressBar ? renderStepPreviewCard(2, content, outbound ? 'out' : 'ret')
+          : `<div class="step-peek-row">${content}</div>`;
       }
 
-      function renderHotelPreview(hotel, name, nights) {
+      function renderHotelPreview(hotel, name, nights, onProgressBar = false) {
         if (!hotel) return '';
-        return `<div class="step-peek-row">
+        const content = `
           <img class="step-peek-photo" src="./assets/${esc(hotel.photo)}" alt="">
-          <div><strong>${esc(name)}</strong><small>${pluralNights(nights)}</small></div>
-        </div>`;
+          <span class="step-peek-copy"><strong>${esc(name)}</strong><small>${pluralNights(nights)}</small></span>`;
+        return onProgressBar ? renderStepPreviewCard(3, content) : `<div class="step-peek-row">${content}</div>`;
       }
 
       function renderTripTitle(title, id = '', canRename = true) {
@@ -1230,11 +1235,10 @@
         const cap = active + 1;
         const progress = active ? cap : out && back ? 1 : out ? .985 : .955;
         const flightPreview = renderFlightPreview(out, true, state, true) + renderFlightPreview(back, false, state, true);
-        const hotelPreview = renderHotelPreview(hotel, hotel ? hotelName(hotel) : '', getNights());
-        const summaryPreview = out && back ? `<div class="step-peek-row">
+        const hotelPreview = renderHotelPreview(hotel, hotel ? hotelName(hotel) : '', getNights(), true);
+        const summaryPreview = out && back ? renderStepPreviewCard(5, `
           ${icon('progress-review', 20)}
-          <div><strong>Сводка поездки</strong><small>Согласует ${esc(getProjectObj().manager)}</small></div>
-        </div>` : '';
+          <span class="step-peek-copy"><strong>Сводка поездки</strong><small>Согласует ${esc(getProjectObj().manager)}</small></span>`) : '';
         const completed = [Boolean(out && back), Boolean(hotel) || active === 2, false];
         const steps = [
           [2, 'Билеты', false, flightPreview, 'plane'],
@@ -3778,6 +3782,14 @@
       });
 
       document.addEventListener('keydown', e => {
+        if (e.key === 'ArrowDown' && e.target.matches('.step-card[aria-describedby]')) {
+          const preview = document.getElementById(e.target.getAttribute('aria-describedby'));
+          const card = preview?.querySelector('button');
+          if (card && getComputedStyle(preview).visibility === 'visible') {
+            e.preventDefault();
+            card.focus({preventScroll:true});
+          }
+        }
         if (e.key === 'Escape' && timePicker) {
           closeTimePicker(true);
           return;
@@ -4019,6 +4031,10 @@
           const next = Number(target.getAttribute('data-step'));
           if ((state.step === 4 && next !== 1) || (next > 1 && !isStep1Complete())) return;
           if (next >= 3 && (!getOutFlight() || !getRetFlight())) return;
+          if (next === 2 && target.dataset.tab) {
+            state.flightTab = target.dataset.tab;
+            state.timelineCollapsed[state.flightTab] = true;
+          }
           navigateJourneyStep(next);
         } else if (action === 'edit-review-flight' && state.step === 5) {
           state.flightTab = target.dataset.tab;
