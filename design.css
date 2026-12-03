@@ -157,6 +157,7 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
 .review-workspace .main-col{row-gap:35px}
 .review-booking-stack{display:grid;gap:20px;min-width:0}
 .review-booking{display:grid;gap:4px;min-width:0;filter:drop-shadow(0 0 20px #0000000f)}
+.review-booking:has(.review-flight) { align-self: start; }
 .review-booking-card,.review-booking-total,.review-justification{background:#fff}
 .review-booking-card{display:grid;gap:16px;padding:16px;border-radius:20px 20px 8px 8px}
 .review-booking-card header{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -212,7 +213,7 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
 .status-h1{font-size:38px}
 #help-dialog{width:min(calc(100% - 32px),510px);border:0;border-radius:24px;padding:26px;box-shadow:0 18px 80px #10192840;color:var(--ink);animation:workspace-in .25s both}
 #help-dialog::backdrop{background:#11172557;backdrop-filter:blur(3px)}
-#help-dialog h2{font-size:27px;line-height:1.2;padding-right:30px;margin-bottom:13px}
+#help-dialog > h2 { font: 500 24px/30px var(--display); padding-right: 30px; margin: 0 0 14px; }
 #help-dialog p+p{margin-top:6px}
 .dialog-close{position:absolute;right:16px;top:14px;width:32px;height:32px;border-radius:50%;background:var(--surface-muted);font-size:23px}
 .dialog-field{display:grid;gap:8px;margin-bottom:16px}
@@ -251,6 +252,9 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
 .step-glyph[data-complete="true"]:not(.on-fill)>img{visibility:hidden}
 .step-glyph[data-complete="true"]:not(.on-fill) .step-glyph-blue{display:grid}
 .speed-steps .step-card.active:not(:has(.step-glyph.on-fill)) :is(.sc-label,.sc-value){color:var(--ink-secondary)}
+.speed-steps .step-card:has(.step-glyph[data-complete="true"]) .sc-label { opacity: 1; }
+.speed-steps .step-card:has(.step-glyph[data-complete="true"]:not(.on-fill)) .sc-label { color: #4e8ef8; }
+.speed-steps .step-card:has(.step-glyph[data-complete="true"].on-fill) .sc-label { color: #fff; }
 .dir-tab .ui-icon{transform:none}
 .dir-tab:nth-child(2) .ui-icon{transform:scaleX(-1)}
 .dir-tab:not(.active) .ui-icon{opacity:.5}
@@ -365,7 +369,6 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
 @media(max-width:620px){.hotels-split{grid-template-columns:1fr}.dir-tab{padding:8px;gap:5px}.dir-tab .ui-icon{width:21px;height:21px}.dir-tab strong{line-height:19px;font-size:15px}.fc-route{grid-template-columns:40px minmax(0,1fr) 40px;gap:4px}.fc-duration{grid-template-rows:15px 6px 15px;line-height:15px}.fc-connector::before,.fc-connector::after{width:5px;height:5px}.flight-card{grid-template-columns:minmax(0,1fr) 76px;column-gap:7px;min-height:96px;padding:8px}.fc-actions{grid-column:2}.fc-duration span{padding:0 2px}.start-cards>.start-card{min-height:0}.status-actions .btn-primary,.status-actions .btn-secondary{min-width:0}}
 
 .subtitle,.dir-tab strong,.bc-title,.guide-card h3,.fc-time,.fc-price{letter-spacing:0}
-.hero-morph{max-width:100%}
 .journey-progress,.journey-progress-paint{position:absolute;inset:0;pointer-events:none}
 .journey-progress-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
 .journey-progress-paint{
@@ -577,17 +580,59 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
 }
 @media(prefers-reduced-motion:reduce){.step-glyph,.hotel-map-pin .map-price{transition:none}}
 
-.cal-grid .cal-cell{position:relative;isolation:isolate;display:grid;place-items:center}
-.cal-cell:is(.range-start,.range-middle,.range-end)::before{
-  position:absolute;z-index:-1;content:"";inset:50% 0 auto;height:30px;transform:translateY(-50%);background:#ffef9d
+.cal-pop { --cal-fade: 190ms; }
+.cal-head,.cal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cal-head { padding-bottom: 4px; }
+.cal-month { font: 500 16px/22px var(--font); text-transform: capitalize; }
+.cal-nav { display: flex; gap: 6px; }
+.cal-nav button { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--surface-muted); }
+.cal-nav button:disabled { opacity: .35; cursor: default; }
+.cal-nav button span { width: 7px; height: 7px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.cal-nav button:first-child span { transform: rotate(-135deg); }
+.cal-week,.cal-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); text-align: center; }
+.cal-view { position: relative; overflow: hidden; touch-action: none; user-select: none; }
+.cal-grid-leaving { position: absolute; inset: 0 0 auto; pointer-events: none; }
+.cal-grid .cal-cell { position: relative; isolation: isolate; display: grid; place-items: center; }
+.cal-cell::before {
+  content: ""; position: absolute; z-index: -1; inset: 3px 0; border-radius: 0;
+  background: #ffef9d; opacity: 0; transform: scaleY(.9);
+  transition: opacity var(--cal-fade) cubic-bezier(.55,.055,.675,.19), transform var(--cal-fade) cubic-bezier(.55,.055,.675,.19);
 }
-.cal-cell.range-start::before{left:50%}
-.cal-cell.range-end::before{right:50%}
-.cal-grid .cal-day{width:36px;max-width:100%;height:36px;min-height:0;border-radius:50%;padding:0}
-.cal-grid .cal-day:hover:not(.edge){background:#ffefa9}
-.cal-month,.cal-pop:has(.cal-save) .cal-hint,.cal-grid .cal-day.edge { font-family: var(--font); font-weight: 500; }
-.cal-grid .cal-day.edge{background:#ffdd2d}
-.cal-save { width: 100%; margin-top: 12px; background: #ffdd2d; }
+.cal-cell[data-range="start"]::before { left: max(0px,calc(50% - 17px)); border-radius: 999px 0 0 999px; }
+.cal-cell[data-range="end"]::before { right: max(0px,calc(50% - 17px)); border-radius: 0 999px 999px 0; }
+.cal-cell.in-range::before { opacity: 1; transform: none; transition-timing-function: cubic-bezier(.215,.61,.355,1); }
+.cal-previewing .cal-cell::before { transition: none; }
+.cal-previewing .cal-cell.in-range::before { opacity: .5; transform: none; }
+.cal-grid .cal-day { position: relative; isolation: isolate; width: 36px; max-width: 100%; height: 36px; min-height: 0; border-radius: 50%; padding: 0; font: 500 14px/20px var(--font); }
+.cal-grid .cal-day.edge { background: transparent; }
+.cal-day::before {
+  content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 50%; background: #ffdd2d;
+  transform: scale(0); opacity: 0; transition: transform var(--cal-fade) cubic-bezier(.55,.055,.675,.19), opacity var(--cal-fade);
+}
+.cal-day.edge::before { transform: none; opacity: 1; transition-timing-function: cubic-bezier(.215,.61,.355,1); }
+@media (hover: hover) {
+  .cal-grid .cal-day:hover:not(.edge) { background: #fff6cf; }
+  .cal-nav button:hover:not(:disabled) { background: var(--surface-hover); }
+}
+.cal-foot { margin-top: 10px; }
+.cal-selection { min-width: 0; display: grid; align-items: center; }
+.cal-selection > * { grid-area: 1/1; }
+.cal-roll { display: inline-grid; overflow: hidden; }
+.cal-roll > span { grid-area: 1/1; }
+.cal-hint,.cal-dates { color: var(--ink); font: 500 12px/16px var(--font); }
+.cal-range-summary { display: grid; gap: 1px; opacity: 0; pointer-events: none; transition: opacity var(--cal-fade); }
+.cal-range-summary .cal-dates { transform: translateY(8px); }
+.cal-range-summary .cal-nights { transform: translateY(-8px); }
+.cal-range-summary > * { transition: transform var(--cal-fade) cubic-bezier(.215,.61,.355,1); }
+.cal-selection[data-has-range] .cal-range-summary { opacity: 1; pointer-events: auto; }
+.cal-selection[data-has-range] .cal-range-summary > * { transform: none; }
+.cal-hint { transition: opacity var(--cal-fade); }
+.cal-selection[data-has-range] .cal-hint { opacity: 0; pointer-events: none; }
+.cal-nights { color: var(--ink-secondary); font-size: 12px; line-height: 15px; }
+.cal-foot .cal-save { flex: 0 0 auto; width: auto; margin: 0; background: #ffdd2d; }
+.cal-foot .cal-save:disabled { opacity: .43; cursor: default; }
+.cal-initial { --cal-fade: 0ms; }
+@media (prefers-reduced-motion: reduce) { .cal-pop { --cal-fade: 0ms; } }
 .cal-save,.time-actions button {
   min-height: 44px;
   padding: 0 12px;
@@ -669,16 +714,6 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
 .extra-approval-copy { display: grid; gap: 8px; max-width: 319px; }
 .extra-approval-copy h2 { margin: 0; color: #000; font: 500 24px/30px var(--display); }
 .extra-approval-copy p { margin: 0; color: #000; font: 400 16px/18px var(--font); }
-.extra-approval-intro .btn-secondary {
-  min-width: 123px;
-  min-height: 50px;
-  padding: 0 16px;
-  border-radius: 12px;
-  background: #f3f4f8;
-  color: #106df7;
-  font: 400 16px/18px var(--font);
-}
-.extra-approval-intro .btn-secondary:hover { background: #e8edf7; }
 
 .selection-workspace { grid-template-columns: minmax(0, 1fr); }
 .trip-heading-total { float: right; margin: 6px 0 10px 20px; text-align: right; }
@@ -743,7 +778,7 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
   position: absolute;
   z-index: -1;
   left: -5px;
-  top: 24px;
+  bottom: 0;
   width: 27px;
   height: 19px;
   background: url("./assets/assistant-message-tail.svg") center / contain no-repeat;
@@ -824,6 +859,7 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
 .flight-route .tl-collapse-toggle { flex-wrap: nowrap; gap: 8px; }
 .flight-route .tl-title { flex:none; }
 .flight-route .tl-status { min-width:0; flex:0 1 auto; }
+.flight-route .tl-status { transition: background-color 180ms ease, color 180ms ease; }
 .flight-route .tl-status-label { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 @media (max-width:620px) {
   .flight-route[data-active="true"] .tl-top { flex-wrap:wrap; }
@@ -950,23 +986,22 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
 }
 .review-changed-route > .review-flight-route {
   grid-column: 1 / -1;
-  grid-template-columns: subgrid;
 }
 .review-flight-route .fc-duration { min-width: 0; }
 .review-flight-route .fc-city { color: var(--ink-tertiary); }
-.review-stay { display: grid; grid-template-columns: minmax(90px, 180px) minmax(0, 1fr); gap: 24px; }
-.review-stay > img { width: 100%; aspect-ratio: 1; align-self: start; object-fit: cover; border-radius: 20px; }
+.review-stay { display: grid; grid-template-columns: minmax(85px, 42%) minmax(0, 1fr); gap: 20px; }
+.review-stay > img { width: 100%; aspect-ratio: 1; align-self: start; object-fit: cover; border-radius: 16px; }
 .review-stay div { display: grid; gap: 5px; }
 .review-stay strong { font-weight: 500; }
 .review-stay-information > div:first-child > span,.review-stay-dates > div > span { color: rgb(17 17 17 / 40%); }
-.review-stay .review-stay-information { grid-template-rows: auto auto minmax(0, 1fr); gap: 14px; padding-top: 2px; }
+.review-stay .review-stay-information { grid-template-rows: 1fr auto; gap: 16px; min-width: 0; }
 .review-stay-information > div:first-child > strong,
 .review-stay-information > div:first-child > .review-changed > strong { font-weight: 400; }
-.review-stay .review-stay-features { margin: 0; }
-.review-stay-features .ui-icon { flex: none; width: 16px; height: 16px; }
-.review-stay .review-stay-dates { display: flex; flex-wrap: wrap; align-self: end; gap: 8px 24px; margin-top: 4px; }
-.review-stay .review-stay-information > div:first-child,
+.review-stay .review-stay-dates { display: flex; flex-wrap: wrap; align-self: end; gap: 8px 18px; margin-top: 4px; }
+.review-stay .review-stay-information > div:first-child { align-content: start; gap: 6px; }
 .review-stay .review-stay-dates > div { row-gap: 2px; }
+.review-stay .trip-stay-room { margin-top: 6px; }
+.trip-stay-commute .ui-icon { flex: none; filter: grayscale(1); }
 .review-stay-dates strong { font-weight: 400; }
 .review-footer { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: start; gap: 16px; padding-top: 4px; }
 .review-project { display: grid; gap: 8px; }
@@ -975,6 +1010,11 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
 .review-grand-total span { color: var(--ink-secondary); line-height: 18px; }
 .review-grand-total strong { font: 500 clamp(26px, 3vw, 38px)/1.15 var(--display); color: #000; }
 #review-assistant-slot { display: contents; }
+.review-justification-stack #review-assistant-slot { display: flex; justify-content: flex-end; min-width: 0; }
+.review-justification-stack .trip-continuation:not(.has-review-actions) { width: fit-content; max-width: min(390px, 100%); }
+.review-justification-stack .trip-assistant { justify-items: end; min-width: 0; }
+.review-justification-stack .review-assistant-actions { max-width: 100%; }
+.review-justification-stack .trip-assistant > .btn-primary { max-width: 100%; white-space: normal; }
 @media(max-width:740px) {
   .review-finish:not(.with-reason) .review-booking-stack { grid-template-columns: 1fr; }
   .review-flight-route,.review-changed-route { gap: 6px; }
@@ -1140,20 +1180,20 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
 }
 
 .flight-list > .earlier-flights {
-  justify-self: start;
-  margin: 2px 0 4px;
-  padding: 6px 12px;
+  justify-self: stretch;
+  min-height: 44px;
+  margin: 8px 8px 4px;
+  padding: 8px 12px;
+  border-radius: 12px;
   color: #106df7;
-  font: 400 14px/18px var(--font);
+  background: #eaf1ff;
+  font: 400 16px/18px var(--font);
 }
-.flight-list > .earlier-flights:hover { text-decoration: underline; }
+.flight-list > .earlier-flights:hover { background: #e0ebff; }
 .flight-route[data-active="false"] .earlier-flights,
 .flight-route[data-active="false"] .extra-approval-options { display: none; }
 
 .review-justification-stack { display: grid; gap: 12px; min-width: 0; }
-#review-reason-assistant:empty { display: none; }
-#review-reason-assistant .trip-continuation { max-width: 100%; }
-#review-reason-assistant .trip-assistant-message { box-shadow: none; border: 1px solid var(--divider); }
 .review-total-group #review-total-assistant:empty { display: none; }
 
 .review-context-change { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 14px; }
@@ -1342,7 +1382,7 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
   pointer-events: auto;
 }
 .selection-hero .trip-heading h1 {
-  font-size: calc(clamp(31px,4vw,48px) - var(--compact-progress) * 16px);
+  font-size: var(--hero-title-font, 48px);
   line-height: 1.18;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1354,14 +1394,6 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
 .selection-hero .trip-meta > span:first-child { flex: 0 1 auto; min-width: 0; }
 .selection-hero .trip-meta .ui-icon { flex: none; }
 .selection-hero .trip-meta-route { overflow: hidden; text-overflow: ellipsis; }
-.selection-hero-total {
-  position: absolute;
-  top: var(--hero-total-top, 6px);
-  right: var(--hero-total-right, 0px);
-  width: max-content;
-}
-.selection-hero-total .trip-heading-total { float: none; margin: 0; }
-.selection-hero-total strong { font-size: calc(clamp(24px,3vw,36px) - var(--compact-progress) * 4px); }
 .selection-hero .journey-step-shell {
   position: absolute;
   top: var(--hero-bar-top, 105px);
@@ -1380,14 +1412,6 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
 .selection-hero .speed-steps .sc-dot { width: var(--journey-glyph); height: var(--journey-glyph); }
 .selection-hero .speed-steps .sc-dot .ui-icon { width: min(24px, var(--journey-glyph)); height: min(24px, var(--journey-glyph)); }
 .selection-hero .speed-steps .sc-label { font-size: clamp(11px, calc(12px + (100cqi - 340px) / 100), 14px); }
-.selection-hero .speed-steps .sc-value {
-  max-height: calc(22px * (1 - var(--compact-progress)));
-  opacity: calc(1 - var(--compact-progress));
-  overflow: hidden;
-  min-width: 0;
-}
-.selection-hero[data-compact] .sc-value { visibility: hidden; }
-.selection-hero .speed-steps .step-card > span:last-child { min-width: 0; }
 .flight-direction-dock,
 .hotel-scroll-column .hotel-search-tools {
   position: sticky;
@@ -1429,11 +1453,8 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
   .hotel-scroll-column { grid-area: results; display: grid; grid-template-areas: "filters" "results"; gap: 16px; min-width: 0; }
 }
 @media (max-width: 820px) {
-  .selection-hero .trip-heading h1 { font-size: calc(31px - var(--compact-progress) * 10px); }
   .selection-hero .trip-meta { font-size: 11px; gap: 3px 7px; }
   .selection-hero .trip-meta span { white-space: nowrap; }
-  .selection-hero .speed-steps .sc-value { font-size: calc(11px - var(--compact-progress)); }
-  .selection-hero-total .trip-heading-total small { font-size: 11px; }
 }
 @media (max-width: 740px) {
   .hotel-scroll-column { display: contents; }
@@ -1555,3 +1576,641 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
   .review-dates-editor { position: static; }
   .review-heading-line .cal-pop { width: min(300px, 100%); }
 }
+
+.start-hero { --home-form-width: 764px; }
+.start-hero .search-bar {
+  width: min(100%, var(--home-form-width));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 16px;
+  border-radius: 20px;
+}
+.start-hero .start-cta {
+  grid-column: 1 / -1;
+  min-height: 58px;
+  border-radius: 16px;
+  margin: 0;
+}
+.start-hero .start-cta:hover { background: #ffdd2d; }
+.start-meta { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 24px; font: 400 14px/18px var(--font); }
+.start-meta > span { display: inline-flex; align-items: center; gap: 8px; }
+.home-project-icon {
+  width: 20px;
+  height: 20px;
+  background: url("./assets/home-project.svg") center no-repeat;
+  mask: url("./assets/home-project-mask.svg") center no-repeat;
+}
+.hotel-skip,.review-stay-empty .btn-secondary,.assistant-trip-options .btn-secondary {
+  color: #126df4;
+  background: #f0f2f5;
+  font: 400 16px/18px var(--font);
+}
+.hotel-skip { min-height: 36px; border-radius: 10px; padding: 0 12px; }
+.review-stay-empty { display: grid; justify-items: start; gap: 8px; align-content: start; }
+.review-stay-empty > p:not(:first-child) { color: var(--ink-secondary); }
+.review-stay-empty .btn-secondary { min-height: 46px; border-radius: 12px; padding: 0 16px; margin-top: 4px; }
+.trip-continuation.has-hotel-skip { width: min(400px, calc(100% - 48px)); }
+.trip-continuation.has-hotel-skip.is-docked { width: min(400px, calc(100% - 64px)); }
+.assistant-trip-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  translate: calc(var(--message-x, 0px) + var(--drag-x, 0px)) calc(var(--message-y, 0px) + var(--drag-y, 0px));
+}
+.assistant-trip-options .btn-primary { translate: none; }
+.assistant-trip-options :is(.btn-primary,.btn-secondary) {
+  min-height: 54px;
+  border-radius: 16px;
+  padding: 0 14px;
+  pointer-events: auto;
+}
+@media (max-width: 480px) {
+  .start-hero .search-bar .seg-btn { padding-inline: 8px; }
+  .start-hero .seg-btn :is(.seg-label,.seg-val) { font-size: 13px; line-height: 16px; }
+  .assistant-trip-options :is(.btn-primary,.btn-secondary) { min-height: 46px; padding-inline: 9px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { .assistant-trip-options { translate: none; } }
+.start-hero .cal-pop.align-right { left: 50%; right: auto; translate: -50% 0; }
+@media (min-width: 821px) {
+  .start-shell { --home-hero-offset: 38px; }
+  .start-shell > .guide { margin-top: calc(clamp(165px, 19vw, 285px) - var(--home-hero-offset)); }
+}
+
+.start-hero .search-bar:has([data-time-anchor="home"][aria-expanded="true"], [data-pop="dates"][aria-expanded="true"]) .start-cta-wrap {
+  display: none;
+}
+.review-journey-header {
+  display: grid;
+  grid-template-columns: fit-content(56%) minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+}
+.review-journey-header .trip-heading { min-height: 0; min-width: 0; }
+.review-journey-header .journey-step-shell { container: journey-steps / inline-size; }
+.review-journey-header .speed-steps .step-card { min-height: 57px; }
+.assistant-trip-options .btn-secondary {
+  background: #f9fbff;
+  color: #0b5ccb;
+  border: 1px solid #fff;
+  box-shadow: 0 4px 18px rgb(22 46 85 / 13%), 0 0 12px rgb(255 255 255 / 68%);
+}
+.assistant-trip-options .btn-secondary:hover { background: #f3f7ff; }
+@media (max-width: 820px) {
+  .review-journey-header { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
+@container journey-steps (max-width: 490px) {
+  .review-journey-header .step-card { grid-template-columns: 18px minmax(0, 1fr); padding-inline: 8px; gap: 5px; }
+  .review-journey-header .step-glyph,.review-journey-header .step-glyph .ui-icon { width: 18px; height: 18px; }
+  .review-journey-header .sc-label { font-size: 12px; }
+}
+.start-hero .hero-copy { padding: calc(78px + var(--home-hero-offset, 0px)) 0 28px; }
+.home-title-stage,.home-caption-stage { position: relative; }
+.home-title-stage { height: 59px; }
+.home-caption-stage { height: 22px; margin-top: 8px; }
+.home-intro-heading,.home-trip-heading,.hero-copy .home-intro-caption,.hero-copy .home-trip-caption {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+}
+.home-trip-heading { width: min(100%, var(--home-form-width)); margin-inline: auto; opacity: 0; }
+.home-trip-name-frame { position: relative; min-width: 0; max-width: calc(100% - 88px); }
+.home-trip-name {
+  position: relative;
+  overflow-wrap: anywhere;
+  mask: linear-gradient(90deg, #000 0% 43%, transparent 51%) left center / 240% 100% no-repeat;
+}
+.hero-copy .home-trip-caption {
+  mask: linear-gradient(90deg, transparent, #000 27% 73%, transparent) center / 225% 100% no-repeat;
+}
+.home-title-glow {
+  position: absolute; pointer-events: none; opacity: 0; left: 0; top: 50%;
+  width: clamp(105px, 65%, 280px); height: 142px; translate: 0 -50%;
+  background: radial-gradient(ellipse closest-side, #4388ffdc, #71a0ff91 30%, #a8c6ff32 72%, transparent);
+}
+.home-edit-title { position: absolute; left: calc(100% + 14px); top: 50%; translate: 0 -50%; width: 30px; height: 30px; }
+.home-trip-placeholder { display: none; }
+.home-trip-name[data-editing] { display: grid; grid-template-columns: minmax(0, 1fr); mask: none; text-align: center; }
+.home-trip-name[data-editing] > span { grid-area: 1/1; }
+.home-trip-name[data-editing] .home-trip-placeholder { display: block; opacity: .2; pointer-events: none; }
+.home-trip-name[data-editing]:has(.home-trip-title-text:not(:empty)) .home-trip-placeholder { display: none; }
+.home-trip-title-text[contenteditable] { position: relative; display: block; min-width: 0; overflow: hidden; white-space: pre; outline: none; caret-color: var(--ink); }
+.home-trip-title-text[contenteditable]:empty { text-align: left; text-indent: var(--home-caret-inset, 0px); }
+.home-title-check { width: 7px; height: 12px; border: solid #4e8ef8; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+.hero-copy .home-trip-caption { gap: 8px; opacity: 0; }
+.home-title-spark {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  background: url("./assets/home-title-spark.svg") center no-repeat;
+  mask: url("./assets/home-title-spark-mask.svg") 0 1.193px / 18.808px 18.808px no-repeat;
+}
+.hero-copy[data-trip-ready] :is(.home-intro-heading,.home-intro-caption) { opacity: 0; pointer-events: none; }
+.hero-copy[data-trip-ready] :is(.home-trip-heading,.home-trip-caption) { opacity: 1; }
+.home-intro-heading .start-title { display: flex; align-items: center; gap: .24em; }
+.home-roll-slot { display: inline-block; position: relative; height: 1lh; flex: none; }
+.home-roll-word { display: flex; position: absolute; inset: 0 auto auto 0; width: max-content; white-space: pre; }
+.home-roll-word > span { display: inline-block; flex: none; }
+.start-form-block { min-height: 184px; }
+.start-cta-wrap { grid-column: 1 / -1; overflow: clip; }
+.start-cta-wrap .start-cta { width: 100%; }
+@media (max-width: 820px) {
+  .start-hero .hero-copy { padding: 42px 0 24px; }
+  .home-title-stage { height: 2.45em; font-size: clamp(28px,6vw,41px); }
+  .home-caption-stage { height: 42px; }
+  .home-trip-name { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 560px) {
+  .home-intro-heading .start-title { flex-direction: column; align-items: center; gap: 0; }
+}
+@media (max-width: 380px) {
+  .start-form-block { min-height: 210px; }
+}
+
+/* Booking choices and the trip page */
+.flight-module .flight-route .flight-card {
+  position: relative; display: block; min-height: 0; padding: 0; border-radius: 20px;
+}
+.flight-module .flight-route .flight-list { padding: 0; border-radius: 20px; }
+.flight-module .dir-tab.active,.flight-module .flight-route .timeline-card { border-radius: 20px; }
+.flight-card-face {
+  display: grid; grid-template-columns: 40px minmax(0,1fr) max-content; align-items: center;
+  min-height: 96px; gap: clamp(10px,3.3cqi,24px); padding: 24px clamp(12px,3.3cqi,24px);
+  border-radius: inherit; background: white; pointer-events: none; transition: background-color 180ms ease;
+
+}
+.flight-route[data-active="false"] .flight-card-face { grid-template-columns: 40px minmax(0,1fr); }
+.flight-module .flight-route .flight-card:not(.selected):is(:hover,:focus-within) { background: white; }
+.flight-card.selected .flight-card-face { background: #eaf0ff; }
+.flight-route[data-active="true"] .flight-card:not(.selected):is(:hover,:focus-within) .flight-card-face { background: #f5f5f5; }
+.flight-module .flight-route .fc-route { grid-column: 2; grid-row: 1; width: 100%; max-width: none; }
+.flight-module .flight-route .fc-bag { grid-column: 3; grid-row: 1; font-size: 14px; white-space: nowrap; gap: 8px; }
+.flight-module .flight-card-face > :is(.fc-carrier,.ui-icon) { grid-column: 1; grid-row: 1; width: 40px; height: 40px; object-fit: contain; }
+.flight-route[data-active="false"] .flight-card:not(.selected) .fc-carrier { opacity: .31; }
+.airline-mark { display: grid; place-items: center; border-radius: 50%; background: var(--carrier-background); }
+.airline-mark::before {
+  content: ""; width: 72%; height: 68%; background: var(--carrier-ink); mask: var(--carrier-mark) center / contain no-repeat;
+}
+.airline-mark[data-carrier="pobeda"] {
+  --carrier-background: #dff3ff; --carrier-ink: #008ac5; --carrier-mark: url("./assets/airline-mark-pobeda.svg");
+}
+.airline-mark[data-carrier="aeroflot"] {
+  --carrier-background: #eae8fa; --carrier-ink: #2a2175; --carrier-mark: url("./assets/airline-aeroflot.svg");
+}
+.airline-mark[data-carrier="utair"] {
+  --carrier-background: #e1ecff; --carrier-ink: #003392; --carrier-mark: url("./assets/airline-mark-utair.svg");
+}
+.airline-mark[data-carrier="utair"]::before { width: 50%; height: 54%; }
+.airline-mark[data-carrier="nordwind"] {
+  --carrier-background: #fce9ea; --carrier-ink: #d6181e; --carrier-mark: url("./assets/airline-mark-nordwind.svg");
+}
+.peek-carrier { width: 24px; height: 24px; }
+.booking-card-hit { position: absolute; inset: 0; z-index: 1; width: 100%; border-radius: inherit; cursor: pointer; }
+.booking-card-hit:focus-visible { outline-offset: -3px; }
+.hotels-layout .hotel-list,.hotels-layout .hotel-list #hotel-extra-options:not([hidden]) { gap: 8px; }
+.hotels-layout .hotel-card { position: relative; gap: 16px; padding: 0 0 16px; border-radius: 20px; }
+.hotels-layout .hc-photo { border-radius: inherit; }
+.hotels-layout .hotel-card .hc-details { padding: 0 16px; }
+.hotels-layout .hotel-card .hc-features { margin-top: 12px; gap: 8px 12px; }
+.hotels-layout .hotel-card .hc-features li { gap: 8px; }
+.hotels-layout .hotel-card .hc-features .ui-icon { width: 16px; height: 16px; }
+.trip-continuation.is-positioned { pointer-events: auto; }
+.trip-continuation.is-positioned::after { content: ""; position: absolute; inset: -22px -26px -22px -44px; z-index: -1; }
+.trip-continuation.leans-right:not(.is-docked,.was-dragged) { rotate: 4.425deg; }
+@media (prefers-reduced-motion: reduce) { .trip-continuation.leans-right { rotate: none; } }
+.review-workspace .workspace-content.entering { animation: review-content-in 240ms ease-out; }
+@keyframes review-content-in { from { opacity: .6; } to { opacity: 1; } }
+.trip-continuation.is-docked { width: min(324px, calc(100% - 88px)); }
+.trip-continuation.has-hotel-skip.is-docked { width: min(400px, calc(100% - 88px)); }
+.trip-continuation.has-review-actions.is-docked { width: min(580px, calc(100% - 88px)); }
+@media (max-width: 639px) {
+  .trip-continuation.is-docked { width: min(324px, calc(100% - 48px)); }
+  .trip-continuation.has-hotel-skip.is-docked { width: min(400px, calc(100% - 48px)); }
+  .trip-continuation.has-review-actions.is-docked { width: min(580px, calc(100% - 48px)); }
+}
+@media (prefers-reduced-motion: reduce) { .flight-card-face { transition: none; } }
+.hotels-layout .hotel-card .hc-features li,.trip-page .hc-features li {
+  border: 0; background: none; box-shadow: none; padding: 0; border-radius: 0;
+}
+.hc-card-price { padding: 0 16px; font-size: 14px; color: var(--ink-secondary); }
+.hotels-layout:not(.map-collapsed) .hc-card-price.map-price-visible { display: none; }
+.hotels-layout:not(.map-collapsed) .hotel-map-panel .hotel-map-toggle { left: auto; right: 24px; }
+.hotels-layout .hotel-filters .chip { border: 0; border-radius: 999px; }
+.review-booking-card { border-radius: 20px; }
+.review-flight-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.review-flight-route:has(.review-carrier),.review-changed-route:has(.review-carrier) {
+  grid-template-columns: 24px 36px auto minmax(0,1fr) auto;
+}
+.review-carrier { width: 36px; height: 36px; object-fit: contain; }
+.review-finish > .review-footer { justify-content: flex-end; }
+.review-stay-empty { justify-items: center; align-content: center; text-align: center; min-height: 168px; }
+.review-stay-empty > .ui-icon { opacity: .5; }
+
+.trip-page { max-width: 1064px; margin: 0 auto; padding: 0 0 32px; }
+.trip-page-intro { display: grid; justify-items: center; gap: 12px; margin-bottom: 28px; text-align: center; }
+.trip-page-intro h1 { margin: 0; font: 700 clamp(32px,4vw,48px)/1.12 var(--display); letter-spacing: -.36px; }
+.trip-page-intro .trip-meta { justify-content: center; }
+.trip-page-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.trip-page-pill { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-radius: 999px; background: var(--surface); filter: drop-shadow(0 0 20px #0000000f); }
+.trip-page-pill > .ui-icon:last-child { transform: rotate(-90deg); opacity: .5; }
+.trip-page .review-booking-stack { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
+.trip-page .review-booking-card { padding: 20px; }
+.trip-page .review-flight + .review-flight { margin-top: 12px; }
+#help-dialog.trip-page-dialog { width: min(534px, calc(100vw - 32px)); border-radius: 20px; }
+#help-dialog.trip-page-dialog::backdrop { background: #0000001c; backdrop-filter: none; }
+.trip-page-history,.trip-document-list { display: grid; gap: 12px; }
+.trip-document-list { list-style: none; padding: 0; margin: 0; }
+.trip-document-list li { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
+.trip-document-list li + li { border-top: 1px solid var(--divider); }
+#help-dialog.trip-sent-dialog {
+  position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none;
+  margin: 0; padding: 20px; border-radius: 0; background: transparent; box-shadow: none; overflow: hidden; animation: none;
+}
+#help-dialog.trip-sent-dialog[open] { display: grid; place-items: center; }
+#help-dialog.trip-sent-dialog::backdrop { background: rgb(255 255 255 / 79%); backdrop-filter: blur(7px); }
+.trip-sent-wave {
+  position: absolute; width: 512px; height: 512px; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle closest-side,
+    rgb(255 221 45 / 35%) 0 70%, rgb(255 221 45 / 90%) 93%, rgb(255 221 45 / 0%) 100%);
+}
+.trip-sent-panel { position: relative; display: grid; justify-items: center; gap: 14px; text-align: center; max-width: 560px; }
+#help-dialog .trip-sent-panel h2 { margin: 0; padding: 0; font: 500 clamp(23px,3vw,30px)/1.2 var(--display); }
+.trip-sent-caption { color: var(--ink-secondary); margin: 0; }
+.trip-sent-panel .btn-secondary { min-height: 48px; background: #f0f2f5; color: #106df7; font: 400 16px/18px var(--font); }
+.trip-sent-panel .status-assistant { height: 120px; }
+.trip-sent-panel .status-assistant .trip-avatar,.trip-sent-panel .status-assistant canvas { width: 120px; height: 120px; }
+
+@media (max-width: 740px) {
+  .flight-card-face { grid-template-columns: 26px minmax(0,1fr) 22px; min-height: 84px; gap: 8px; padding: 12px 10px; }
+  .flight-route[data-active="false"] .flight-card-face { grid-template-columns: 26px minmax(0,1fr); }
+  .flight-module .flight-card-face > :is(.fc-carrier,.ui-icon) { width: 24px; height: 24px; }
+  .flight-module .flight-route .fc-bag { font-size: 0; gap: 0; }
+  .hotels-layout:not(.map-collapsed) .hotel-map-panel .hotel-map-toggle { right: 12px; }
+  .trip-page .review-booking-stack { grid-template-columns: 1fr; }
+  .review-flight-route:has(.review-carrier),.review-changed-route:has(.review-carrier) {
+    grid-template-columns: 18px 22px auto minmax(0,1fr) auto;
+  }
+  .review-carrier { width: 22px; height: 22px; }
+}
+
+#help-dialog.trip-page-dialog {
+  position: fixed; inset: var(--trip-dialog-top,22vh) 0 auto; margin: 0 auto;
+  max-height: calc(100dvh - 32px);
+  transform-origin: left top; animation: none;
+}
+#help-dialog.booking-picker-dialog { width: min(1104px, calc(100vw - 32px)); max-width: none; }
+#help-dialog.trip-page-dialog > h2 { font: 500 24px/30px var(--display); margin: 0 0 14px; }
+#help-dialog .booking-picker-content .hc-name { padding: 0; margin: 0; font: 500 16px/18px var(--font); }
+.booking-picker-content { min-width: 0; }
+.booking-picker-content .flight-list { box-shadow: none; padding: 0; }
+.booking-picker-content .hotel-scroll-column .hotel-search-tools { position: static; isolation: auto; }
+.booking-picker-content .hotels-layout.has-map .map-shell { position: sticky; top: 0; align-self: start; }
+.booking-picker-content .hotel-map-panel {
+  position: relative; inset: auto; translate: none; width: 100%; height: clamp(240px,45dvh,520px);
+}
+.booking-picker-content .hotel-list { margin-top: 0; }
+.review-stay .trip-stay-meta { display: flex; align-items: flex-start; gap: 6px; font-size: inherit; line-height: 1.25; }
+.trip-stay-meta > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.trip-stay-pin { position: relative; flex: 0 0 11px; height: 11px; margin: 3px 2px 0; border-radius: 50% 50% 50% 0; background: currentColor; rotate: -45deg; }
+.trip-stay-pin::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: white; }
+.trip-documents-icon { object-fit: contain; }
+@media (max-width:740px) {
+  #help-dialog.booking-picker-dialog { padding: 16px; }
+  .booking-picker-content .hotels-layout.has-map .map-shell { position: relative; top: auto; }
+  .booking-picker-content .hotel-map-panel { height: min(28dvh, 240px); }
+}
+
+#help-dialog, #help-dialog .booking-picker-content * { scrollbar-width: none; }
+#help-dialog::-webkit-scrollbar, #help-dialog .booking-picker-content *::-webkit-scrollbar { display: none; }
+#help-dialog.booking-picker-hotels {
+  height: calc(100dvh - var(--trip-dialog-top,8vh) - 16px);
+  flex-direction: column; overflow: hidden;
+}
+#help-dialog.booking-picker-hotels[open] { display: flex; }
+.booking-picker-hotels > h2 { flex: 0 0 auto; }
+.booking-picker-hotels .booking-picker-content { flex: 1 1 0; min-height: 0; }
+.booking-picker-hotels .hotels-layout { height: 100%; }
+.booking-picker-hotels .hotel-scroll-column { height: 100%; min-height: 0; overflow-y: auto; }
+.booking-picker-hotels .hotel-scroll-column .hotel-search-tools { position: sticky; top: 0; z-index: 4; background: white; }
+.booking-picker-hotels .hotels-layout.has-map .map-shell { height: 100%; min-height: 0; position: relative; }
+.booking-picker-hotels .hotel-map-panel { height: 100%; }
+.booking-picker-hotels .hotels-layout:not(.has-map) .hotel-scroll-column { grid-area: auto; }
+.trip-page-draft { margin-top: 24px; display: grid; justify-items: end; gap: 12px; }
+.trip-page-draft .trip-continuation { width: min(560px,100%); }
+.trip-page-draft .reason-area { width: min(400px,100%); padding: 12px; }
+.trip-page-draft .review-assistant-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.trip-page-draft .review-assistant-actions .btn-secondary { min-height: 52px; font: 400 16px/18px var(--font); }
+.review-finish.with-reason > .review-footer { grid-column: 1; }
+.flight-module .flight-direction-dock { margin-bottom: 12px; }
+.flight-module .flight-route .timeline-card { margin-bottom: 12px; }
+.extra-approval-options .extra-approval-intro { padding: 32px 20px 28px; gap: 16px; }
+.extra-approval-avatar canvas { width: 60px; height: 60px; }
+.hotel-map-panel .hotel-map-pin .map-price { min-width: 32px; width: 32px; height: 32px; padding: 0; justify-content: center; }
+.hotel-pin-dot { width: 8px; height: 8px; border-radius: 50%; background: #4e8ef8; }
+.hotel-map-pin .map-price.over .hotel-pin-dot { background: #ab7900; }
+.hc-transit img[src$="/walk.svg"] { filter: grayscale(1) sepia(1) saturate(5) brightness(.8); }
+@media (max-width:740px) {
+  .booking-picker-hotels .hotels-layout { grid-template-areas: "filters" "map" "results"; grid-template-rows: auto minmax(0, 1fr) minmax(130px,1fr); overflow: hidden; }
+  .booking-picker-hotels .hotels-layout:not(.has-map) { grid-template-areas: "filters" "results"; grid-template-rows: auto 1fr; }
+  .booking-picker-hotels .hotel-list { overflow-y: auto; min-height: 0; }
+  .booking-picker-hotels .hotel-scroll-column .hotel-search-tools { position: static; }
+  .review-finish.with-reason > .review-footer { grid-column: 1 / -1; }
+}
+
+.trip-page-history { gap: 12px; }
+.trip-history-change > summary {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 36px; padding: 8px 34px; border-radius: 9px; background: #f3f3f3;
+  color: #777; list-style: none; cursor: pointer; text-align: center;
+}
+.trip-history-change > summary::-webkit-details-marker { display: none; }
+.trip-history-change > summary > .ui-icon:first-child { opacity: .56; }
+.trip-history-change > summary > .ui-icon:last-child {
+  position: absolute; right: 12px; opacity: .55; transition: transform 170ms ease;
+}
+.trip-history-change[open] > summary > .ui-icon:last-child { transform: rotate(180deg); }
+.trip-history-change { border: 1px solid #f1f1f1; border-radius: 9px; }
+.trip-history-change[open] { cursor: pointer; }
+.trip-history-change[open] > summary { background: transparent; }
+.trip-history-comparison { display: grid; gap: 16px; padding: 6px 18px 15px; }
+.trip-history-change[open] .trip-history-comparison { animation: review-content-in 190ms ease-out; }
+.trip-history-old { opacity: .46; }
+.trip-history-new { position: relative; isolation: isolate; }
+.trip-history-new::before {
+  content: ""; position: absolute; z-index: -1; inset: -5px -8px; border-radius: 16px; background: #e8eefe;
+}
+.trip-history-flight { display: grid; gap: 4px; }
+.trip-history-date { color: var(--ink-secondary); font-size: 13px; }
+.trip-history-comparison .review-flight-route { column-gap: 8px; }
+.trip-history-comparison .fc-connector { visibility: visible; }
+.trip-history-hotel { display: grid; grid-template-columns: 72px minmax(0,1fr); align-items: center; gap: 10px; }
+.trip-history-hotel > img { border-radius: 12px; object-fit: cover; }
+.trip-history-hotel > div { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.trip-history-hotel strong { font-weight: 400; }
+.trip-history-hotel span { color: var(--ink-secondary); font-size: 14px; }
+.review-footer .trip-assistant,.trip-page-draft .trip-assistant { justify-items: end; }
+.trip-page-draft .trip-continuation { width: fit-content; max-width: 100%; }
+.trip-page-draft .review-assistant-actions,.review-footer .review-assistant-actions { justify-content: flex-end; }
+.trip-page-draft .trip-assistant { grid-template-columns: minmax(0,1fr); }
+.trip-page-draft .review-assistant-actions { width: 100%; min-width: 0; }
+.trip-page-draft .review-assistant-actions > button { max-width: 100%; white-space: normal; }
+
+.review-finish .review-flight + .review-flight { margin-top: 8px; }
+.review-stay-empty > p.review-stay-empty-copy,.review-stay-empty .review-changed > .review-stay-empty-copy {
+  color: #999; font: 400 14px/18px var(--font); margin: 0;
+}
+.flight-module .flight-direction-dock { margin-bottom: 16px; }
+.flight-module .flight-route .timeline-card { margin-bottom: 16px; }
+@media (min-width:701px) {
+  .flight-module :is(.dir-tabs,.flight-routes) { column-gap: 16px; }
+}
+#help-dialog.trip-sent-dialog::backdrop {
+  background: radial-gradient(ellipse farthest-side at center, #fff, rgb(255 255 255 / 90%) 28%, rgb(255 255 255 / 40%) 100%);
+}
+#help-dialog.booking-picker-dialog {
+  inset: 0; margin: auto; max-height: min(81dvh,790px);
+}
+#help-dialog.booking-picker-hotels { height: min(81dvh,790px); }
+.booking-picker-hotels .hotel-scroll-column { display: flex; flex-direction: column; min-width: 0; }
+.booking-picker-hotels .hotel-search-tools { flex: 0 0 auto; padding: 0 4px 10px; }
+.booking-picker-hotels .hotel-list { padding: 4px 4px 8px; align-content: start; grid-auto-rows: max-content; }
+.booking-picker-hotels .hotel-card { min-width: 0; align-self: start; }
+
+@media (max-width:740px) {
+  .booking-picker-hotels .hotel-scroll-column { display: contents; }
+  .booking-picker-hotels .hotel-list { align-self: stretch; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trip-history-change[open] .trip-history-comparison { animation: none; }
+  .trip-history-change > summary > .ui-icon:last-child { transition: none; }
+}
+
+#help-dialog:is(.trip-history-dialog,.trip-documents-dialog).trip-dialog-centered {
+  inset: 0; margin: auto; max-height: calc(100dvh - 32px);
+}
+.journey-title-editor { position: relative; min-width: 0; max-width: calc(100% - 44px); }
+.journey-title-editor:has(.home-edit-title) { margin-inline-end: 44px; }
+.journey-title-editor .home-trip-name { mask: none; }
+.journey-title-editor .home-edit-title { left: calc(100% + 10px); }
+.review-heading-line:has(.review-dates-editor) .journey-title-editor { max-width: calc(100% - 88px); }
+.trip-page-intro .journey-title-editor { margin: 0; max-width: calc(100% - 88px); }
+.trip-page-pill { transition: scale 180ms cubic-bezier(.22,.75,.22,1); }
+.trip-page-pill > .ui-icon:last-child { transition: translate 180ms cubic-bezier(.22,.75,.22,1); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .trip-page-pill:hover { scale: 1.035; }
+  .trip-page-pill:hover > .ui-icon:last-child { translate: 3px 0; }
+}
+
+.flight-module .flight-route .flight-card.selected,
+.flight-module .flight-route .flight-card.selected .flight-card-face,
+.flight-route[data-active="true"] .flight-card:not(.selected):is(:hover,:focus-within) .flight-card-face { background: white; }
+.flight-card-face { position: relative; isolation: isolate; }
+.flight-card-face::before {
+  content: ""; position: absolute; z-index: -1; inset: 8px; border-radius: 16px;
+  background: #f5f5f5; opacity: 0; transition: opacity 160ms ease;
+}
+.flight-route .flight-card.selected .flight-card-face::before { background: #eaf0ff; opacity: 1; }
+.flight-route[data-active="true"] .flight-card:not(.selected):is(:hover,:focus-within) .flight-card-face::before { opacity: 1; }
+
+.hotel-scroll-column { grid-template-areas: "filters" "results" "hotel-footer"; }
+.hotel-skip-footer {
+  grid-area: hotel-footer; position: sticky; bottom: 24px; z-index: 3;
+  display: grid; justify-items: stretch; padding: 4px 24px 0; isolation: isolate;
+}
+.hotel-skip-footer::before {
+  content: ""; pointer-events: none; position: absolute; z-index: -1; inset: -52px -10px -24px;
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0), white 52px);
+  mask-image: linear-gradient(to right, transparent, black 10px calc(100% - 10px), transparent);
+}
+.hotel-skip-footer .hotel-skip { min-height: 48px; background: #eaf0fc; }
+.hotel-skip-footer .hotel-skip:hover { background: #e1eaff; }
+.map-collapsed .hotel-skip-footer { justify-items: center; }
+.map-collapsed .hotel-skip-footer .hotel-skip { width: min(100%, 400px); }
+.hotel-pinned-choice {
+  position: relative; flex: 0 0 100%; display: grid; grid-template-columns: 56px minmax(0,1fr);
+  align-items: center; gap: 10px; padding: 8px; border-radius: 14px; background: #eaf0ff;
+}
+.hotel-pinned-choice > img { border-radius: 9px; object-fit: cover; }
+.hotel-pinned-choice strong { font-weight: 500; overflow-wrap: anywhere; }
+.picker-choice-label {
+  position: absolute; z-index: 1; top: 0; left: 50%; translate: -50% -50%;
+  padding: 6px 10px; border-radius: 999px; background: #fff;
+  box-shadow: 0 4px 16px rgb(22 45 82 / 10%); white-space: nowrap;
+  font: 400 13px/16px var(--font);
+}
+.booking-picker-hotels .hotel-scroll-column { overflow: visible; gap: 0; }
+.booking-picker-hotels .hotel-search-tools { position: relative; }
+.booking-picker-hotels .hotel-search-tools:has(.hotel-pinned-choice) { padding-top: 16px; }
+.booking-picker-hotels .hotel-search-tools:has(.hotel-pinned-choice)::after {
+  content: ""; position: absolute; top: 100%; inset-inline: -12px; height: 28px;
+  pointer-events: none; background: linear-gradient(white,transparent);
+}
+.booking-picker-hotels .hotel-list {
+  flex: 1 1 0; min-height: 0; overflow-y: auto; margin-inline: -12px; padding: 26px 26px 52px; scroll-padding: 26px 0 52px;
+}
+.booking-picker-hotels .hotel-card { scroll-margin-top: 0; }
+.booking-picker-hotels .hotel-skip-footer { flex: 0 0 auto; position: relative; bottom: auto; }
+.booking-picker-hotels .hotel-skip-footer::before {
+  inset-inline: -12px; inset-block-end: 0;
+}
+.booking-picker-hotels .hotels-layout:not(.has-map) { grid-template-columns: minmax(0, 1fr); }
+@media (max-width:740px) {
+  .selection-workspace .hotels-layout { grid-template-areas: "filters" "map" "results" "hotel-footer"; }
+  .selection-workspace .hotels-layout:not(.has-map) { grid-template-areas: "filters" "results" "hotel-footer"; }
+  .booking-picker-hotels .hotels-layout.has-map { grid-template-rows: auto minmax(0,.65fr) minmax(0,1fr) auto; gap: 8px; }
+  .booking-picker-hotels .hotels-layout:not(.has-map) { grid-template-rows: auto minmax(0,1fr) auto; }
+}
+.trip-document-groups { display: grid; gap: 20px; }
+.trip-document-group + .trip-document-group { border-top: 1px solid var(--divider); padding-top: 20px; }
+.trip-document-group h3 { margin: 0 0 12px; color: #777; font: 400 14px/18px var(--font); }
+.trip-document-group .trip-document-list { gap: 16px; }
+.trip-document-group .trip-document-list li { display: grid; grid-template-columns: 28px minmax(0,1fr) 32px; border: 0; padding: 0; }
+.trip-document-glyph {
+  width: 24px; height: 24px; background: #4e8ef8;
+  mask: var(--document-glyph) center / contain no-repeat;
+}
+.trip-document-name { display: grid; min-width: 0; gap: 2px; }
+.trip-document-name strong { font-weight: 400; }
+.trip-download-icon { display: inline-block; flex: 0 0 24px; width: 24px; height: 24px; background: currentColor; mask: url("./assets/trip-download.svg") center / contain no-repeat; }
+.trip-document-download { display:grid; place-items:center; width:32px; height:32px; color:#4e8ef8; border-radius:8px; }
+.trip-download-all { display:flex; justify-content:center; align-items:center; gap:8px; width:100%; min-height:48px; margin-top:18px; color:#106df7; background:#edf3ff; font:400 16px/18px var(--font); }
+.trip-download-all:hover { background:#e4eeff; }
+#help-dialog.trip-page-dialog > .dialog-close {
+  display: grid; place-items: center; z-index: 6; background: transparent;
+}
+
+#help-dialog.trip-history-dialog { padding: 0; }
+.trip-history-dialog .trip-page-history { padding: 0 24px 24px; }
+#help-dialog .trip-history-header {
+  position: sticky; top: 0; z-index: 6;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 0 0 14px; padding: 24px 24px 0;
+  background: #fff;
+}
+#help-dialog .trip-history-header h2 { margin: 0; font: 500 24px/30px var(--display); }
+#help-dialog .trip-history-header .dialog-close {
+  position: static; flex: none; display: grid; place-items: center; background: transparent;
+}
+.trip-history-header::after {
+  content: ""; position: absolute; top: 100%; inset-inline: 0; height: 18px;
+  pointer-events: none; background: linear-gradient(white, transparent);
+  opacity: 0; transition: opacity 160ms ease;
+}
+.trip-history-header[data-scrolled]::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .trip-history-header::after { transition: none; } }
+
+#help-dialog.booking-picker-dialog:not(.booking-picker-hotels) { overflow: hidden; flex-direction: column; }
+#help-dialog.booking-picker-dialog:not(.booking-picker-hotels)[open] { display: flex; }
+.booking-picker-dialog > h2 { flex: 0 0 auto; }
+.booking-picker-dialog .booking-picker-content { flex: 1 1 auto; min-height: 0; }
+.booking-picker-dialog:not(.booking-picker-hotels) .booking-picker-content { display: flex; flex-direction: column; }
+.booking-flight-module { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.flight-pinned-choice { position: relative; z-index: 1; flex: none; margin: 16px 0 0; }
+.flight-pinned-choice::after {
+  content: ""; position: absolute; top: 100%; inset-inline: 0; height: 14px;
+  pointer-events: none; background: linear-gradient(white, transparent);
+}
+.flight-pinned-choice .flight-card { display: block; border: 0; min-height: 0; padding: 0; }
+.flight-pinned-choice .fc-route { grid-column: 2; grid-row: 1; width: 100%; max-width: none; }
+.flight-module .flight-pinned-choice .fc-bag {
+  grid-column: 3; grid-row: 1; font-size: 14px; gap: 8px; white-space: nowrap;
+}
+@media (max-width: 740px) {
+  .flight-module .flight-pinned-choice .fc-bag { font-size: 0; gap: 0; }
+}
+.booking-flight-options { min-height: 0; overflow-y: auto; padding: 8px 0 4px; }
+
+.review-stay-empty:has([data-badge-centered]) { row-gap: 12px; }
+.review-stay-empty > .ui-icon:has(+ [data-badge-centered]) { margin-bottom: 27px; }
+.review-changed-value[data-badge-centered] > .review-change-label {
+  top: -8px; left: 50%; translate: -50% -100%;
+}
+.review-changed-value[data-badge-centered] > .review-old-variant {
+  left: 50%; translate: -50% 0;
+}
+
+.hotels-layout .hotel-card .hc-features {
+  flex-wrap: nowrap; gap: clamp(6px, 1.2vw, 12px); min-width: 0;
+}
+:is(.hotels-layout .hotel-card, .review-booking-card) .hc-features li {
+  min-width: 0; white-space: nowrap; font-size: clamp(13px, 1.25vw, 16px);
+}
+:is(.hotels-layout .hotel-card, .review-booking-card) .hc-features li:last-child:not(:is(.hc-walk,.hc-transit)) { flex: none; }
+:is(.hotels-layout .hotel-card, .review-booking-card) .hc-features li > .ui-icon { flex: none; }
+:is(.hotels-layout .hotel-card, .review-booking-card) .hc-features li > span {
+  overflow: hidden; text-overflow: ellipsis;
+}
+
+#help-dialog.trip-pill-morphing { background: transparent; box-shadow: none; }
+.trip-pill-morph {
+  position: fixed; z-index: -1; pointer-events: none; background: var(--surface);
+}
+.trip-pill-morph-label {
+  position: absolute; display: flex; align-items: center; justify-content: center;
+  gap: 8px; color: var(--ink); white-space: nowrap;
+}
+.trip-pill-morph-label > .ui-icon:last-child { transform: rotate(-90deg); opacity: .5; }
+#help-dialog.trip-pill-morphing::backdrop { animation: trip-pill-backdrop-in 200ms ease-out both; }
+@keyframes trip-pill-backdrop-in { from { opacity: 0; } }
+
+.hotel-search-tools .hotel-filters {
+  max-width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+}
+.hotel-search-tools .hotel-filters .chip { flex: none; white-space: nowrap; }
+.hotel-search-tools .hotel-filters::-webkit-scrollbar { display: none; }
+.booking-picker-hotels .hotel-filters .chip { padding-inline: 8px; font-size: 13px; }
+
+body:has(#help-dialog.trip-sent-dialog[open]) #app .trip-continuation { visibility: hidden; }
+#help-dialog:is(.trip-history-dialog,.trip-documents-dialog) { box-shadow: none; }
+
+.hotel-pinned-details { min-width: 0; }
+.hotel-pinned-details .hc-features { flex-wrap: nowrap; gap: 6px 12px; margin: 4px 0 0; }
+.hotel-pinned-details .hc-features li {
+  min-width: 0; padding: 0; background: none; white-space: nowrap; font-size: 13px;
+}
+.hotel-pinned-details .hc-features li:not(:is(.hc-walk,.hc-transit)) { flex: none; }
+.hotel-pinned-details .hc-features img { flex: none; }
+.hotel-pinned-details .hc-features span { overflow: hidden; text-overflow: ellipsis; }
+
+.review-stay-information [data-badge-centered] > .review-change-label {
+  top: 0; translate: -50% -85%;
+}
+.review-changed-route:has(.review-carrier) > .review-change-label { grid-area: 1 / 4 / 2 / 5; }
+.review-changed-route > .review-flight-route { grid-template-columns: subgrid; }
+
+.flight-module .flight-route .flight-card-face { padding-inline: clamp(20px, 3.3cqi, 28px); }
+.flight-module .flight-route .fc-route {
+  grid-template-columns: max-content minmax(0,1fr) max-content;
+  column-gap: clamp(8px, 1.8cqi, 16px);
+}
+.flight-card-face .fc-connector {
+  border-inline: 0;
+  margin-inline: 4px;
+  background-clip: border-box;
+}
+.flight-card-face .fc-connector::before { left: 0; }
+.flight-card-face .fc-connector::after { right: 0; }
+.fc-time:has(.fc-arrival-date) { position: relative; }
+.fc-arrival-date {
+  position: absolute; inset: auto 0 100% auto;
+  font: 400 11px/1 var(--font); color: var(--ink-secondary); white-space: nowrap;
+}
+@media (max-width:740px) {
+  .flight-module .flight-route .flight-card-face { padding-inline: 18px; }
+}
+.office-pill { font-weight: 400; }
+.airline-mark[data-carrier="rossiya"] {
+  --carrier-background: #fce9ed; --carrier-ink: #d0112b; --carrier-mark: url("./assets/airline-mark-rossiya.svg");
+}
+
+.hotel-extra-list .extra-approval-intro { padding-bottom: 32px; }
+.hotel-extra-list .extra-approval-copy { max-width: 100%; }
+.hotel-extra-list .extra-approval-copy p { color: var(--ink-secondary); }
+.extra-approval-toggle {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; font: 400 16px/18px var(--font); color: var(--blue);
+}
+.extra-approval-toggle:hover { text-decoration: none; }
+.hotel-extra-list { border-bottom: 1px solid var(--divider); padding-bottom: 12px; }

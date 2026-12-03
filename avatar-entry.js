@@ -23,7 +23,7 @@ function TripAvatar({element, sad, mood, reducedMotion}) {
   useEffect(() => {
     if (played.current) return;
     played.current = true;
-    if (sad || reducedMotion || mood === 'pending' || mood === 'approved') return;
+    if (sad || reducedMotion || ['pending','approved','confirmation'].includes(mood)) return;
     const firstFrame = requestAnimationFrame(() => {
       // Use the same canvas jump and full body turn as a normal click.
       element.querySelector('canvas')?.click();
@@ -66,10 +66,10 @@ function TripAvatar({element, sad, mood, reducedMotion}) {
     ink: sad ? '#211a10' : mood === 'curious' ? '#32251a' : mood === 'approved' ? '#201a11' : '#201a10',
     shading: 'smooth',
     depth: 0.42,
-    size: sad ? 60 : ['pending','approved'].includes(mood) ? 80 : 48,
+    size: sad ? 60 : ['pending','approved','confirmation'].includes(mood) ? 80 : 48,
     theme: 'light',
     face: sad || mood === 'approved' ? 'mouth' : 'eyes',
-    turn: sad ? .28 : mood === 'pending' ? 0 : mood === 'curious' ? 1.3 : 1,
+    turn: sad ? .28 : ['pending','confirmation'].includes(mood) ? 0 : mood === 'curious' ? 1.3 : 1,
     jumpEvery: 0,
     jumpSpin: reaction?.name === 'hop' ? 0 : 1,
     interactive: !sad && mood !== 'pending' && !reducedMotion,

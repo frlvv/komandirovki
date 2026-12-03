@@ -1,7 +1,7 @@
 window.tripAssistant = (() => {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const margin = 12;
-  let panel, avatar, bubble, button, mountedAvatar, anchor, lastAvatarBounds, travel;
+  let panel, avatar, bubble, button, mountedAvatar, anchor, anchorPoint, lastAvatarBounds, travel;
   let entrance = [];
   let x = 0, y = 0, trailX = 0, trailY = 0;
   let frame = 0, previousTime = 0, drag, suppressClick = false;
@@ -10,8 +10,9 @@ window.tripAssistant = (() => {
   function position(left, top, tilted = false) {
     const {clientWidth, clientHeight} = document.documentElement;
     const docked = panel.classList.contains('is-docked');
-    const edgeX = docked ? 32 : tilted ? 18 : 24;
-    const edgeY = docked ? 24 : tilted ? 32 : margin;
+    const narrow = clientWidth < 640;
+    const edgeX = docked ? (narrow ? 24 : 44) : tilted ? 18 : 24;
+    const edgeY = docked ? (narrow ? 28 : 40) : tilted ? 24 : margin;
     x = Math.max(edgeX, Math.min(left, clientWidth - panel.offsetWidth - edgeX));
     y = Math.max(edgeY, Math.min(top, clientHeight - panel.offsetHeight - edgeY));
     panel.style.left = `${x}px`;
@@ -19,38 +20,21 @@ window.tripAssistant = (() => {
   }
 
   function placeByAnchor() {
-    if (!anchor?.isConnected) return;
+    if (!anchorPoint || !anchor?.isConnected) {
+      panel.classList.add('is-docked');
+      position(innerWidth, innerHeight);
+      return;
+    }
     const bounds = anchor.getBoundingClientRect();
-    const center = bounds.left + bounds.width / 2;
-    if (button) {
-      const leftAlignedActionCenter = bubble.offsetLeft + button.offsetWidth / 2;
-      const hitsRightEdge = center - leftAlignedActionCenter + panel.offsetWidth > document.documentElement.clientWidth - 18;
-      panel.classList.toggle('align-action-end', hitsRightEdge);
-    }
-    const actionCenter = button ? button.offsetLeft + button.offsetWidth / 2 : panel.offsetWidth / 2;
-    const above = bounds.top - panel.offsetHeight - 12;
-    const edge = motion.matches ? margin : 32;
-    const top = above >= edge ? above : bounds.bottom + 12;
-    let left = center - actionCenter;
-    if (button && anchor.matches('.flight-choose,.hotel-choose')) {
-      const root = document.documentElement;
-      const edgeX = motion.matches ? 24 : 18;
-      const fitX = value => Math.max(edgeX, Math.min(value, root.clientWidth - panel.offsetWidth - edgeX));
-      const fitY = Math.max(edge, Math.min(top, root.clientHeight - panel.offsetHeight - edge));
-      const buttonTop = fitY + button.offsetTop;
-      const controls = [...document.querySelectorAll('.flight-route[data-active="true"] .flight-choose,.hotel-choose')]
-        .map(control => control.getBoundingClientRect())
-        .filter(rect => rect.width && rect.top < buttonTop + button.offsetHeight + 8 && rect.bottom + 8 > buttonTop);
-      const available = [left, ...controls.flatMap(rect => [
-        rect.left - button.offsetLeft - button.offsetWidth - 12,
-        rect.right - button.offsetLeft + 12,
-      ])].map(fitX).sort((a, b) => Math.abs(a - left) - Math.abs(b - left));
-      left = available.find(value => controls.every(rect => {
-        const start = value + button.offsetLeft;
-        return start + button.offsetWidth + 8 <= rect.left || start - 8 >= rect.right;
-      })) ?? left;
-    }
-    position(left, top, !motion.matches);
+    const clickX = bounds.left + bounds.width * anchorPoint.x;
+    const clickY = bounds.top + bounds.height * anchorPoint.y;
+    const opensRight = clickX - avatar.offsetWidth / 2 + panel.offsetWidth + 24 <= document.documentElement.clientWidth;
+    panel.classList.remove('align-action-end');
+    panel.classList.toggle('avatar-on-right', !opensRight);
+    panel.classList.toggle('leans-right', opensRight);
+    const clearance = motion.matches ? 12 : 22;
+    const left = opensRight ? clickX - avatar.offsetWidth / 2 : clickX - panel.offsetWidth + avatar.offsetWidth / 2;
+    position(left, clickY - panel.offsetHeight - clearance, !motion.matches);
   }
 
   function resetMessageLook() {
@@ -80,7 +64,8 @@ window.tripAssistant = (() => {
   function revealContents() {
     entrance.forEach(animation => animation.cancel());
     entrance = [];
-    if (button) button.inert = false;
+    const actions = button?.closest(".assistant-trip-options") || button;
+    if (actions) actions.inert = false;
   }
 
   function showEntrance() {
@@ -93,7 +78,7 @@ window.tripAssistant = (() => {
     ], {delay, duration: 150, easing: 'cubic-bezier(.2,.7,.25,1)', fill: 'backwards'});
     entrance = [reveal(message, 90)];
     if (!button) return;
-    const action = button;
+    const action = button.closest(".assistant-trip-options") || button;
     action.inert = true;
     entrance.push(reveal(action, 150));
     void entrance[1].finished.then(() => { action.inert = false; }, () => {});
@@ -103,7 +88,7 @@ window.tripAssistant = (() => {
     if (!panel || drag || panel.matches('.is-docked,.is-inline')) return;
     const previous = avatar.getBoundingClientRect();
     revealContents();
-    panel.classList.remove('align-action-end');
+    panel.classList.remove('align-action-end', 'avatar-on-right', 'leans-right');
     panel.classList.add('is-docked');
     position(innerWidth, innerHeight);
     moveAvatar(previous);
@@ -158,7 +143,7 @@ window.tripAssistant = (() => {
     }
     const oldX = x, oldY = y;
     position(drag.left + dx, drag.top + dy);
-    if (motion.matches) return;
+    if (motion.matches || !bubble) return;
     trailX = Math.max(-30, Math.min(30, trailX + oldX - x));
     trailY = Math.max(-24, Math.min(24, trailY + oldY - y));
     if (!frame) frame = requestAnimationFrame(catchUp);
@@ -210,6 +195,7 @@ window.tripAssistant = (() => {
     if (!previous || motion.matches) return;
     travel?.cancel();
     const next = avatar.getBoundingClientRect();
+    if (!next.width || !next.height || !previous.width || !previous.height) return;
     const {clientWidth, clientHeight} = document.documentElement;
     const visible = bounds => bounds.right > 0 && bounds.bottom > 0 &&
       bounds.left < clientWidth && bounds.top < clientHeight;
@@ -232,13 +218,28 @@ window.tripAssistant = (() => {
 
   return {
     dock,
+    blocksHover(event) {
+      if (!panel?.isConnected || !panel.classList.contains('is-positioned')) return false;
+      const rect = panel.getBoundingClientRect();
+      return event.clientX >= rect.left - 44 && event.clientX <= rect.right + 26 &&
+        event.clientY >= rect.top - 22 && event.clientY <= rect.bottom + 22;
+    },
+    blocksDirectionHover(event, activeRoute) {
+      if (!panel?.isConnected || !panel.classList.contains('is-positioned') || !activeRoute) return false;
+      const rect = panel.getBoundingClientRect();
+      const left = Math.max(rect.left - 132, Math.min(rect.left - 24, activeRoute.getBoundingClientRect().left));
+      if (event.clientX < left || event.clientX >= rect.left) return false;
+      const ratio = (event.clientX - left) / (rect.left - left);
+      const center = rect.top + rect.height / 2;
+      return Math.abs(event.clientY - center) <= 12 + ratio * (rect.height / 2 + 8);
+    },
     capture() {
       if (!avatar?.isConnected) return false;
       lastAvatarBounds ??= avatar.getBoundingClientRect();
       return true;
     },
     reanchor() {
-      if (!panel || !panel.matches('.is-docked,.was-dragged')) return;
+      if (!panel || !anchorPoint || !panel.matches('.is-docked,.was-dragged')) return;
       const previous = avatar.getBoundingClientRect();
       panel.classList.remove('is-docked', 'was-dragged', 'avatar-on-right');
       initialScrollX = scrollX;
@@ -246,7 +247,8 @@ window.tripAssistant = (() => {
       placeByAnchor();
       moveAvatar(previous);
     },
-    sync(next, nextAnchor) {
+    sync(next, nextAnchor, nextPoint = null) {
+      anchorPoint = nextPoint;
       const previous = lastAvatarBounds;
       lastAvatarBounds = null;
       if (anchor !== nextAnchor) {
@@ -260,7 +262,9 @@ window.tripAssistant = (() => {
       }
       if (next && panel?.dataset.assistantKey === next.dataset.assistantKey) {
         if (next !== panel) next.replaceWith(panel);
-        if (!panel.matches('.is-docked,.was-dragged,.is-inline')) placeByAnchor();
+        if (!panel.matches('.was-dragged,.is-inline')) {
+          if (!anchorPoint || !panel.classList.contains('is-docked')) placeByAnchor();
+        }
         moveAvatar(previous);
         return;
       }

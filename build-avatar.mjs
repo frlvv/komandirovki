@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 const avatarModule = fileURLToPath(import.meta.resolve('bot-avatars'));
-const output = 'assets/vendor/trip-avatar.js';
+const output = 'dist/assets/vendor/trip-avatar.js';
 
 await build({
   entryPoints: ['avatar-entry.js'],
@@ -22,6 +22,8 @@ await build({
         // Draw the existing frown and stable eye proportions after approval in the same face renderer.
         const smile = 'yt: C(3.53 * O, 1.6 * F, -4 * W / 3)';
         const smileBottom = 'yb: C(3.53 * O, 17.3 * F, 4 * W / 3)';
+        const idlePitch = 'this.pitchW.aim(q * la * V)';
+        const idleDart = 'k += this.dartX * q * (e + r), L += this.dartY * q * (e + r);';
         const mouth = '  if (o.face === "mouth") {';
         const eyeProportions = ['W * 1.1 * A', 'W * -3.3 * A', 'W * Q1 * 2 * g'];
         const pokeDuration = 'this.flip.duration = ue(this.jump, !0), this.flipSide';
@@ -29,11 +31,14 @@ await build({
         const jumpArc = 'G = Math.sin(Math.PI * bt);';
         const jumpLean = 'x += this.flipSide * P.lean * Bn * G';
         const jumpSquash = 'A += 0.16 * _ - 0.06 * G * P.stretch, g += -0.18 * _ + 0.09 * G * P.stretch';
-        if ([localGaze, smile, smileBottom, mouth, pokeDuration, jumpProgress, jumpArc, jumpLean, jumpSquash, ...eyeProportions].some(marker => source.split(marker).length !== 2)) {
+        if ([localGaze, idlePitch, idleDart, smile, smileBottom, mouth, pokeDuration, jumpProgress, jumpArc, jumpLean, jumpSquash, ...eyeProportions].some(marker => source.split(marker).length !== 2)) {
           throw new Error('Bot Avatars updated its renderer. Check the gaze and expression patches.');
         }
         return { contents: source
           .replace(localGaze, localGaze.replace(', ks);', ', 1);'))
+          // Let a forward-facing avatar blink and follow the cursor without random glances.
+          .replace(idlePitch, 'this.pitchW.aim(q * la * V * Math.min(1, this.turnK))')
+          .replace(idleDart, 'k += this.dartX * q * (e + r) * Math.min(1, this.turnK), L += this.dartY * q * (e + r) * Math.min(1, this.turnK);')
           // Round the bottom of both arcs in place, without adding time between flights.
           .replace(pokeDuration, 'this.flip.duration = ue(this.jump, !0) + (this.jump.spin === 0 ? this.jump.time : 0), this.flipSide')
           .replace(jumpProgress, `elapsed = this.flip.p * this.flip.duration - q,

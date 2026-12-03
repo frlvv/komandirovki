@@ -108,14 +108,7 @@ svg { vertical-align: middle; flex: none; }
 .office-pill, .status-pill, .fc-tag { display: inline-flex; align-items: center; gap: 4px; min-height: 21px; padding: 2px 7px; border-radius: 6px; background: var(--blue-bg); color: var(--blue); font-size: 11px; font-weight: 690; line-height: 1.25; }
 .pop-search { width: 100%; min-height: 38px; border: 0; border-radius: var(--r-sm); background: var(--surface-muted); padding: 8px 10px; }
 .cal-pop { width: 302px; min-width: 0; padding: 14px; }
-.cal-head { display: grid; gap: 2px; padding-bottom: 10px; }
-.cal-month { font-weight: 720; }
-.cal-hint, .cal-wd { font-size: 12px; color: var(--ink-secondary); }
-.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; align-items: center; }
-.cal-wd { padding: 6px 0; }
-.cal-day { min-height: 36px; border-radius: var(--r-sm); font-size: 14px; }
-.cal-day:hover, .cal-day.in-range { background: var(--blue-bg); }
-.cal-day.edge { background: var(--yellow); font-weight: 750; }
+.cal-wd { padding: 6px 0; font-size: 12px; color: var(--ink-secondary); }
 .steps-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 20px; background: var(--surface); border: 1px solid var(--divider); padding: 5px; gap: 4px; border-radius: var(--r-lg); }
 .step-card { padding: 9px 13px; display: grid; grid-template-columns: 28px minmax(0,1fr); align-items: center; gap: 10px; min-height: 58px; border-radius: var(--r-md); text-align: left; }
 .step-card:hover:not(:disabled) { background: var(--surface-muted); }
@@ -314,7 +307,7 @@ svg { vertical-align: middle; flex: none; }
 
   </style>
   <link rel="stylesheet" href="./assets/vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="./design.css?v=review-pill-safari">
+  <link rel="stylesheet" href="./design.css?v=home-form-position">
 </head>
 <body>
   <header class="header">
@@ -337,8 +330,8 @@ svg { vertical-align: middle; flex: none; }
 
   <script src="./assets/vendor/leaflet/leaflet.js" defer></script>
   <script src="./kazan-basemap.js?v=vector-map-v16" defer></script>
-  <script src="./assets/vendor/trip-avatar.js?rev=stable-hop-width&amp;v=18" defer></script>
-  <script src="./trip-assistant.js?rev=compact-header-field-polish&amp;v=12" defer></script>
-  <script src="./app.js?v=review-pill-safari&amp;trip=ephemeral&amp;layout=dual-route-v2" defer></script>
+  <script src="./assets/vendor/trip-avatar.js?rev=confirmation-gaze&amp;v=18" defer></script>
+  <script src="./trip-assistant.js?rev=booking-left-hover-zone&amp;v=14" defer></script>
+  <script src="./app.js?v=home-form-position&amp;trip=ephemeral&amp;layout=dual-route-v2" defer></script>
 </body>
 </html>
