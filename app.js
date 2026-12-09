@@ -4690,7 +4690,7 @@
           const {left, right, top, bottom} = brandMark.getBoundingClientRect();
           const dx = Math.max(left - e.clientX, e.clientX - right, 0);
           const dy = Math.max(top - e.clientY, e.clientY - bottom, 0);
-          if (Math.hypot(dx, dy) <= 200) turnBrandTo(0);
+          if (Math.hypot(dx, dy) <= 100) turnBrandTo(0);
         }
         if (e.pointerType === 'mouse') lastFlightPointer = {x:e.clientX,y:e.clientY};
         if (window.tripAssistant.blocksHover(e)) {
