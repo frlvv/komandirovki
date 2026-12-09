@@ -2710,7 +2710,7 @@ body:has(#help-dialog.trip-sent-dialog[open]) #app .trip-continuation { visibili
 .booking-proposed.is-chosen .booking-proposed-label { color: #105fce; }
 .booking-restore-suggestion {
   display: inline-flex; align-items: center; gap: 8px; flex: none;
-  position: relative; margin-inline-start: auto; padding: 0; border: 0;
+  margin-inline-start: auto; padding: 0; border: 0;
   background: transparent; color: inherit; font: inherit; opacity: .7; cursor: pointer;
 }
 .booking-restore-suggestion:is(:hover,:focus-visible) { opacity: 1; }
@@ -2718,12 +2718,6 @@ body:has(#help-dialog.trip-sent-dialog[open]) #app .trip-continuation { visibili
   .booking-restore-suggestion { transition: opacity 140ms ease-out; }
 }
 .booking-restore-suggestion:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 4px; }
-.booking-restore-tooltip {
-  position: absolute; inset: auto 0 calc(100% + 8px) auto; z-index: 1;
-  padding: 8px 12px; border-radius: 8px; background: #222; color: #fff;
-  font: 400 14px/18px var(--font); white-space: nowrap; pointer-events: none; visibility: hidden;
-}
-.booking-restore-suggestion:is(:hover,:focus-visible) .booking-restore-tooltip { visibility: visible; }
 .booking-proposed-label > :is(.ui-icon,.booking-chosen-icon) {
   flex: none; mask: url("./assets/booking-suggested-mask.svg") center no-repeat;
 }

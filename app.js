@@ -2005,7 +2005,9 @@
         return candidates.some(([step, candidate]) => !flightChoiceField[step] && hotelNeedsApproval(candidate));
       }
 
-      function renderBookingComparison(key, label, previous, proposed, chosenLabel = '', {personal = false, restoreStep = ''} = {}) {
+      function renderBookingComparison(key, label, previous, proposed, chosenLabel = '', {personal = false, restoreStep = '', restoreField = ''} = {}) {
+        const restoreAction = restoreField ? `data-action="restore-review-option" data-field="${restoreField}" aria-label="Вернуть предыдущий рейс"`
+          : restoreStep ? `data-action="restore-booking-suggestion" data-replacement-step="${restoreStep}" aria-label="Вернуть предложенный вариант"` : '';
         return `<div class="booking-comparison" data-booking-comparison="${key}"${personal ? ' data-personal' : ''}${proposed ? '' : ' data-no-proposal'}>
           <div class="booking-previous">
             <button type="button" class="booking-previous-toggle" aria-expanded="true" aria-controls="booking-previous-${key}">
@@ -2016,15 +2018,13 @@
             </div>
           </div>
           ${proposed ? `<div class="booking-proposed${chosenLabel ? ' is-chosen' : ''}">
-            <div class="booking-proposed-label">${chosenLabel
-              ? `<span class="booking-chosen-icon" aria-hidden="true"></span>${chosenLabel}`
-              : `${icon('booking-suggested',20)} Подобрали вам замену`}
-              ${restoreStep ? `<button type="button" class="booking-restore-suggestion" data-action="restore-booking-suggestion"
-                data-replacement-step="${restoreStep}" aria-label="Вернуть предложенный вариант">
+            <span class="booking-proposed-label">${chosenLabel
+              ? '<span class="booking-chosen-icon" aria-hidden="true"></span>' : icon('booking-suggested',20)}
+              <span>${esc(chosenLabel || 'Подобрали вам замену')}</span>
+              ${restoreAction ? `<button type="button" class="booking-restore-suggestion" ${restoreAction}>
                 Вернуть <img src="./assets/booking-restore.svg" alt="" width="20" height="20">
-                <span class="booking-restore-tooltip" aria-hidden="true">Вернуть предложенный вариант</span>
               </button>` : ''}
-            </div>
+            </span>
             ${proposed}
           </div>` : ''}
         </div>`;
@@ -2089,7 +2089,8 @@
                 : renderReviewFlightRoute(candidate, from, to, glyph, day),
               chosenReplacement ? 'Вы выбрали другую замену' : '',
               {restoreStep: chosenReplacement && plan?.steps.length > 1 ? tab : ''})
-              : flightChanged ? compare(key, 'Ранее выбранный рейс', renderReviewFlightRoute(oldFlight, from, to, glyph, day), route, key) : route}
+              : flightChanged ? renderBookingComparison(key, 'Ранее выбранный рейс',
+                renderReviewFlightRoute(oldFlight, from, to, glyph, day), route, 'Текущий выбор', {personal:true, restoreField:key}) : route}
           </div>`;
         };
         const oldHotel = before && getHotelById(before.dest, before.hotelId);
