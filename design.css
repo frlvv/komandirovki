@@ -1566,9 +1566,10 @@ h1,h2,h3,.brand-title,.fc-time,.fc-price,.total-sum{font-family:var(--display)}
   display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
   font: inherit; line-height: 18px; color: inherit;
 }
-.trip-date-meta .trip-date-value { margin-block: -3px; padding: 3px 6px; border-radius: 999px; }
+.trip-date-meta .trip-date-value, .trip-meeting-value { margin-block: -3px; padding: 3px 6px; border-radius: 999px; }
 .trip-date-edit-icon { display: inline-flex; margin-left: 2px; opacity: .8; }
 button.trip-date-value:is(:hover,:focus-visible,[aria-expanded="true"]),
+.trip-meeting-value[data-meeting-changed],
 .trip-date-meta[data-date-changed] .trip-date-value { color: var(--blue); background: #eaf0ff; }
 .cal-actions { display: flex; gap: 8px; }
 .cal-actions > button { font: 400 14px/18px var(--font); min-height: 44px; padding-inline: 10px; }

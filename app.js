@@ -1370,6 +1370,15 @@
         </div>`;
       }
 
+      function renderTripMeeting(canEdit, changed) {
+        const meeting = getMeeting().minutes;
+        const label = meeting === null ? 'Указать встречу' : `Встреча ${toTime(meeting)}`;
+        if (!canEdit) return meeting === null ? '' : `<span class="trip-date-value trip-meeting-value">${label}</span>`;
+        return `<button type="button" class="trip-date-value trip-meeting-value" data-action="edit-meeting"
+          data-time-anchor="trip-page" aria-haspopup="dialog" aria-expanded="false"${changed ? ' data-meeting-changed' : ''}>
+          <span>${label}</span><span class="trip-date-edit-icon" aria-hidden="true">${icon('edit',15)}</span></button>`;
+      }
+
       function renderTicketHeader(steps) {
         const dock = state.step !== 5;
         return `${dock ? '<div class="ticket-heading-dock">' : ''}<header class="ticket-heading">
@@ -2125,7 +2134,7 @@
               <header><h2 id="review-itinerary-title">Билеты</h2></header>
               ${contextualChange(changes, 'Маршрут')}
               ${contextualChange(changes, 'Цель поездки')}
-              ${contextualChange(changes, 'Время встречи', value => MEETING_OPTIONS.find(option => option.id === value)?.label || value)}
+              ${tripPage ? '' : contextualChange(changes, 'Время встречи', value => MEETING_OPTIONS.find(option => option.id === value)?.label || value)}
               ${flight(out, state.origin, state.dest, stayDates.startDay, 'review-out')}
               ${flight(back, state.dest, state.origin, state.endDay, 'review-back')}
             </div>
@@ -2869,6 +2878,8 @@
         const status = completed ? (record.directExchange ? 'Бронирования обновлены'
           : record.trip.hotelId ? 'Билеты и проживание оплачены' : 'Билеты оплачены') : pending;
         const draft = tripPageDraft();
+        const canEditTrip = record.ownerId === employee.id && !personalReview;
+        const meetingChanged = draft.changes.some(([field]) => field === 'Время встречи');
         const mixed = Boolean(draft.count && (plan || issue));
         const datesChanged = hasPersonalDateChange(record.trip);
         const assistant = personalReview ? '' : plan ? renderBookingPlan(plan, mixed, datesChanged) : issue ? renderBookingReplacement(issue, mixed, datesChanged)
@@ -2878,7 +2889,7 @@
         const hotelOverrun = draft.hotelOverrun || replacementHotelOverrun(replacementSteps.map(step => [step, replacementCandidate(replacement, step)]));
         const reason = !personalReview && hotelOverrun ? renderTripChangeReason() : '';
         const bookings = renderReviewBookings(draft.count ? draft.changes : [], draft.count ? record.trip : null, true, issue);
-        const flightChanged = replacementSteps.some(step => flightChoiceField[step])
+        const flightChanged = meetingChanged || replacementSteps.some(step => flightChoiceField[step])
           || draft.changes.some(([field]) => ['Рейс туда','Рейс обратно','Даты'].includes(field));
         const stayChanged = replacementSteps.some(step => !flightChoiceField[step])
           || draft.changes.some(([field]) => field === 'Проживание' || (field === 'Даты' && state.hotelId));
@@ -2887,8 +2898,8 @@
           <header class="trip-page-intro">
             ${renderTripTitle(state.goal || 'Командировка','trip-page-title',record.ownerId === employee.id)}
             <div class="trip-meta"><span>${icon('route')} ${esc(record.trip.origin)} – ${esc(record.trip.dest)}</span>
-              ${renderTripDates(record.ownerId === employee.id && !plan?.dateShift && !personalReview,
-                [state.startDay, state.endDay], datesChanged)}</div>
+              ${renderTripDates(canEditTrip && !plan?.dateShift, [state.startDay, state.endDay], datesChanged)}
+              ${renderTripMeeting(canEditTrip, meetingChanged)}</div>
             ${mixed && datesChanged ? renderDateUndo() : ''}
             <nav class="trip-page-actions" aria-label="Командировка">
               <button type="button" class="trip-page-pill" data-action="trip-history" aria-haspopup="dialog">
@@ -3256,7 +3267,7 @@
         const baseline = currentApproval.trip;
         const trip = snapshot();
         const changes = tripChanges(baseline, trip);
-        const count = changes.filter(([field]) => ['Рейс туда','Рейс обратно','Проживание','Даты'].includes(field)).length;
+        const count = changes.filter(([field]) => ['Рейс туда','Рейс обратно','Проживание','Даты','Время встречи'].includes(field)).length;
         return {trip, changes, count, hotelOverrun:changedHotelOverrun(baseline, trip)};
       }
 
@@ -3298,7 +3309,7 @@
       }
 
       function renderTripPageDraft({count, trip, changes}) {
-        const amount = ['','одно изменение','два изменения','три изменения','четыре изменения'][count];
+        const amount = ['','одно изменение','два изменения','три изменения','четыре изменения','пять изменений'][count];
         const hotelAdded = !currentApproval.trip.hotelId && trip.hotelId;
         const replacedFlight = pendingBookingIssue();
         const exchange = getDirectExchange(trip, currentApproval);
