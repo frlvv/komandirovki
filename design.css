@@ -2709,11 +2709,18 @@ body:has(#help-dialog.trip-sent-dialog[open]) #app .trip-continuation { visibili
 .booking-comparison[data-booking-comparison="room"] .booking-proposed-label { margin-bottom: 4px; }
 .booking-proposed.is-chosen .booking-proposed-label { color: #105fce; }
 .booking-restore-suggestion {
-  display: inline-flex; align-items: center; gap: 8px; flex: none;
-  margin-inline-start: auto; padding: 0; border: 0;
+  display: inline-flex; align-items: center; flex: none;
+  position: relative; margin-inline-start: auto; padding: 0 4px; border: 0;
   background: transparent; color: inherit; font: inherit; opacity: .7; cursor: pointer;
 }
 .booking-restore-suggestion:is(:hover,:focus-visible) { opacity: 1; }
+.booking-restore-tooltip {
+  position: absolute; inset: auto 0 calc(100% + 8px) auto; z-index: 1;
+  width: max-content; max-width: calc(100vw - 64px); padding: 8px 12px; border-radius: 8px;
+  background: #222; color: #fff; font: 400 14px/18px var(--font); text-align: left;
+  pointer-events: none; visibility: hidden;
+}
+.booking-restore-suggestion:is(:hover,:focus-visible) .booking-restore-tooltip { visibility: visible; }
 @media (prefers-reduced-motion: no-preference) {
   .booking-restore-suggestion { transition: opacity 140ms ease-out; }
 }

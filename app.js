@@ -2006,8 +2006,9 @@
       }
 
       function renderBookingComparison(key, label, previous, proposed, chosenLabel = '', {personal = false, restoreStep = '', restoreField = ''} = {}) {
-        const restoreAction = restoreField ? `data-action="restore-review-option" data-field="${restoreField}" aria-label="Вернуть предыдущий рейс"`
-          : restoreStep ? `data-action="restore-booking-suggestion" data-replacement-step="${restoreStep}" aria-label="Вернуть предложенный вариант"` : '';
+        const restoreAction = restoreField ? `data-action="restore-review-option" data-field="${restoreField}"`
+          : restoreStep ? `data-action="restore-booking-suggestion" data-replacement-step="${restoreStep}"` : '';
+        const restoreLabel = restoreField ? 'Вернуть прошлый вариант' : 'Вернуть предложенный вариант';
         return `<div class="booking-comparison" data-booking-comparison="${key}"${personal ? ' data-personal' : ''}${proposed ? '' : ' data-no-proposal'}>
           <div class="booking-previous">
             <button type="button" class="booking-previous-toggle" aria-expanded="true" aria-controls="booking-previous-${key}">
@@ -2021,8 +2022,9 @@
             <span class="booking-proposed-label">${chosenLabel
               ? '<span class="booking-chosen-icon" aria-hidden="true"></span>' : icon('booking-suggested',20)}
               <span>${esc(chosenLabel || 'Подобрали вам замену')}</span>
-              ${restoreAction ? `<button type="button" class="booking-restore-suggestion" ${restoreAction}>
-                Вернуть <img src="./assets/booking-restore.svg" alt="" width="20" height="20">
+              ${restoreAction ? `<button type="button" class="booking-restore-suggestion" ${restoreAction} aria-label="${restoreLabel}">
+                <img src="./assets/booking-restore.svg" alt="" width="20" height="20">
+                <span class="booking-restore-tooltip" aria-hidden="true">${restoreLabel}</span>
               </button>` : ''}
             </span>
             ${proposed}
