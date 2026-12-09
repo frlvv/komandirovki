@@ -1757,7 +1757,7 @@
         </div>`;
       }
 
-      function bookingReplacementOptions(tab) {
+      function bookingReplacementOptions(tab, includeNight = false) {
         const outbound = tab === 'out';
         const original = pendingBookingIssue()?.originalTrip;
         const selected = original
@@ -1765,7 +1765,7 @@
           : outbound ? getOutFlight() : getRetFlight();
         if (!selected) return [];
         const flights = OFFICE_FLIGHTS[state.dest]?.[tab] || (outbound ? OUTBOUND_FLIGHTS : RETURN_FLIGHTS);
-        return flights.filter(flight => !isNightFlight(flight) && flight.id !== selected.id)
+        return flights.filter(flight => (includeNight || !isNightFlight(flight)) && flight.id !== selected.id)
           .sort((a,b) => Math.abs(a.depMin - selected.depMin) - Math.abs(b.depMin - selected.depMin) ||
             Math.abs(a.arrMin - selected.arrMin) - Math.abs(b.arrMin - selected.arrMin));
       }
@@ -1865,7 +1865,7 @@
 
       const restoreSuggestedReplacement = '<button type="button" class="btn-secondary" data-action="restore-booking-suggestion">Вернуть предложенный</button>';
 
-      function renderBookingReplacement(issue, mixed, datesChanged) {
+      function renderBookingReplacement(issue, mixed, datesChanged, meetingChanged) {
         const outbound = issue.tab === 'out';
         const selected = outbound ? getOutFlight() : getRetFlight();
         const option = replacementCandidate(issue, issue.tab);
@@ -1876,13 +1876,14 @@
           ? `${Math.floor(offset / 60)}\u00a0ч${offset % 60 ? ` ${offset % 60}\u00a0мин` : ''}`
           : `${offset}\u00a0${minuteForms[new Intl.PluralRules('ru').select(offset)]}`;
         const meeting = getMeeting().minutes;
-        const arrival = option && outbound && getDestObj().office && meeting !== null
+        const arrival = option && outbound && getDestObj().office && meeting !== null && getArrival(option) <= meeting
           ? `, ${difference > 0 ? 'но' : 'и'} к ${toTime(meeting)} на встречу успеете` : '';
         const departure = difference ? `на ${shift} ${difference < 0 ? 'раньше' : 'позже'}` : 'в то же время';
-        const chosen = Boolean(option && issue.choices?.[issue.tab] === option.id);
+        const chosen = Boolean(option && replacementChoice(issue, issue.tab) === option.id);
         const canRestore = chosen && replacementCandidate({...issue, choices:null}, issue.tab);
         const message = !option ? 'Подходящих рейсов нет. Выберите другой вариант.'
           : mixed && datesChanged ? 'Обновил даты. Можно отправить всё или только ваши изменения.'
+          : mixed && meetingChanged && outbound ? replacementMeetingMessage(option)
           : mixed ? 'Отправьте всё или пока отложите замену рейса.'
           : chosen ? 'Вы сами выбрали замену рейса.'
           : outbound && arrival ? `Вылет ${departure}${arrival}.`
@@ -1929,8 +1930,20 @@
         return plan.dates || [plan.originalTrip.startDay, plan.originalTrip.endDay + 1];
       }
 
+      function replacementChoice(plan, step) {
+        if (step === 'out' && (plan.outChoiceMeeting ?? plan.originalTrip.meetingId ?? 'any') !== state.meetingId) return null;
+        return plan.choices?.[step];
+      }
+
+      function replacementMeetingMessage(flight) {
+        const meeting = getMeeting().minutes;
+        return getDestObj().office && meeting !== null && getArrival(flight) > meeting
+          ? `Подобрал рейс, но к ${toTime(meeting)} на встречу не успеете.`
+          : 'Подобрал рейс под новое время встречи.';
+      }
+
       function replacementCandidate(plan, step) {
-        const choice = plan.choices?.[step];
+        const choice = replacementChoice(plan, step);
         if (flightChoiceField[step]) {
           const flights = step === 'out' ? OUTBOUND_FLIGHT_BY_ID : RETURN_FLIGHT_BY_ID;
           if (plan.dateShift) {
@@ -1940,10 +1953,16 @@
               || bookingReplacementOptions(step)[0];
           }
           if (choice) return flights.get(choice);
-          if (plan.noMatch) return null;
+          const meetingChanged = step === 'out' && (plan.originalTrip.meetingId ?? 'any') !== state.meetingId;
+          if (plan.noMatch && !meetingChanged) return null;
           const meeting = getMeeting().minutes;
           const withMeeting = step === 'out' && getDestObj().office && meeting !== null;
-          return bookingReplacementOptions(step).find(flight => !withMeeting || getArrival(flight) <= meeting);
+          const onTime = flight => !withMeeting || getArrival(flight) <= meeting;
+          const preferred = bookingReplacementOptions(step).find(onTime);
+          if (preferred || !meetingChanged) return preferred;
+          const alternatives = bookingReplacementOptions(step, true);
+          return alternatives.find(onTime) || alternatives.reduce((earliest, flight) =>
+            !earliest || getArrival(flight) < getArrival(earliest) ? flight : earliest, null);
         }
         if (step === 'hotel' || choice) {
           const hotels = getAvailableHotels().filter(hotel => hotel.id !== plan.originalTrip.hotelId);
@@ -1952,11 +1971,12 @@
         return null;
       }
 
-      function renderBookingPlan(plan, mixed, datesChanged) {
+      function renderBookingPlan(plan, mixed, datesChanged, meetingChanged) {
         const multiple = plan.steps.length > 1;
         const step = plan.steps[0];
         const candidate = multiple ? null : replacementCandidate(plan, step);
-        const chosen = multiple ? plan.steps.some(item => plan.choices?.[item]) : Boolean(plan.choices?.[step]);
+        const chosen = plan.steps.some(item => replacementChoice(plan, item));
+        const revisedOutbound = meetingChanged && plan.steps.includes('out') && replacementCandidate(plan, 'out');
         const chosenDay = plan.dateShift ? replacementDates(plan)[1] : null;
         const dateMessage = plan.dateShift && (chosen ? `Вы выбрали обратный рейс на ${tripDayText(chosenDay)}.`
           : plan.dates ? `Подобрал обратный рейс на ${tripDayText(chosenDay)}.`
@@ -1966,6 +1986,7 @@
           ? `В отеле нет мест, но нашёл другой в ${commute}\u00a0${new Intl.PluralRules('ru').select(Number(commute)) === 'one' ? 'минуте' : 'минутах'} от офиса.`
           : 'Нет свободных номеров. Подобрал другой отель.';
         const message = mixed && datesChanged ? 'Обновил даты. Можно отправить всё или только ваши изменения.'
+          : mixed && revisedOutbound ? replacementMeetingMessage(revisedOutbound)
           : mixed ? 'Отправьте всё или пока отложите замену.'
           : plan.dateShift ? dateMessage : multiple ? 'Нашёл замену всем недоступным вариантам. Можете принять их сразу или выбрать другие.'
           : chosen ? 'Вы сами выбрали замену отеля.' : candidate ? hotelMessage
@@ -2081,9 +2102,9 @@
           const dateShift = !outbound && plan?.dateShift;
           const proposedDay = dateShift ? replacementDates(plan)[1] : day;
           const unavailableDay = dateShift ? plan.originalTrip.endDay : day;
-          const canRestoreSuggestion = changes.length && (issue || plan?.steps.length === 1)
-            && (issue || plan)?.choices?.[tab] && (!issue || replacementCandidate({...issue, choices:null}, tab));
-          const chosenReplacement = candidate && (issue || plan).choices?.[tab] === candidate.id;
+          const chosenReplacement = candidate && replacementChoice(issue || plan, tab) === candidate.id;
+          const canRestoreSuggestion = chosenReplacement && changes.length && (issue || plan?.steps.length === 1)
+            && (!issue || replacementCandidate({...issue, choices:null}, tab));
           const route = renderReviewFlightRoute(item, from, to, glyph, day);
           const withDate = (day, content) => `<div class="booking-option-date">${date(day)}</div>${content}`;
           return `<div class="review-flight">
@@ -2883,7 +2904,8 @@
         const meetingChanged = draft.changes.some(([field]) => field === 'Время встречи');
         const mixed = Boolean(draft.count && (plan || issue));
         const datesChanged = hasPersonalDateChange(record.trip);
-        const assistant = personalReview ? '' : plan ? renderBookingPlan(plan, mixed, datesChanged) : issue ? renderBookingReplacement(issue, mixed, datesChanged)
+        const assistant = personalReview ? '' : plan ? renderBookingPlan(plan, mixed, datesChanged, meetingChanged)
+          : issue ? renderBookingReplacement(issue, mixed, datesChanged, meetingChanged)
           : draft.count ? renderTripPageDraft(draft) : '';
         const replacement = plan || issue;
         const replacementSteps = plan?.steps || (issue ? [issue.tab] : []);
@@ -3242,7 +3264,10 @@
                 const choices = issue.choices ??= {};
                 if (issue.steps?.length > 1 && replacementCandidate({...issue, choices:null}, plannedStep)?.id === choice) {
                   delete choices[plannedStep];
-                } else choices[plannedStep] = choice;
+                } else {
+                  choices[plannedStep] = choice;
+                  if (plannedStep === 'out') issue.outChoiceMeeting = state.meetingId;
+                }
                 rememberApproval();
                 render();
               }
