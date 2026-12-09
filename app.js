@@ -56,7 +56,6 @@
       const AIRPORT_MINUTES = 85;
       const WORK_START = 9 * 60;
       const WORK_END = 18 * 60;
-      const FLIGHT_LIMIT = 22000;
       const HOTEL_NIGHT_LIMIT = 5000;
       const DIRECT_EXCHANGE_PERCENT = 10;
 
@@ -428,9 +427,10 @@
           searchError: { dest: false, dates: false },
 
           flightTab: 'out', // 'out' | 'ret'
-          reviewFlightEdit: null,
+          reviewReached: false,
           originalDates: null,
           showEarlierReturns: false,
+          showLateOutbound: false,
           outFlightId: null,
           retFlightId: null,
           hoverFlightId: null,
@@ -441,9 +441,11 @@
           hotelInspectId: null,
 
           hotelId: null,
+          roomOverride: null,
 
           infoTip: null, // 'flight' | 'hotel' | null
           reason: '',
+          changeReason: '',
           reasonError: false,
           approvalComplete: false,
           statusDetailsOpen: false,
@@ -452,6 +454,9 @@
       }
 
       const employee = {id: 'demo-anton-ch', name: 'Антон Ч.'};
+      const demoParam = new URLSearchParams(location.search).get('booking-demo');
+      const bookingDemo = ['flight','return','no-match','date','room','hotel','all','sequence'].includes(demoParam) ? demoParam : null;
+      const bookingDemoSequence = ['flight','date','room','hotel','all'];
       const approvalStorageKey = 'booking-approval-v1';
       let state = createInitialState();
       let approvalTimer;
@@ -461,11 +466,116 @@
       let editingTrip = false;
       let visitedEditSections = false;
 
+      const brandMark = document.querySelector('.brand-mark');
+      const brandFlip = brandMark.querySelector('.brand-flip');
+      const brandFlipStages = [2, 3, 5];
+      let brandFlipStage;
+      let brandFlipTimer = 0;
+      let brandFlipReady = false;
+      let brandFlipCount = 0;
+      let brandVisible = false;
+      let brandAngle = 0;
+      let brandTarget = 0;
+      let brandVelocity = 0;
+      let brandFrame = 0;
+      let brandLastFrame = 0;
+
+      function resetBrandFlip() {
+        brandFlipStage = brandFlipStages[Math.floor(Math.random() * brandFlipStages.length)];
+        clearTimeout(brandFlipTimer);
+        brandFlipTimer = 0;
+        brandFlipReady = false;
+        brandFlipCount = 0;
+        settleBrandFlip(0);
+      }
+
+      function settleBrandFlip(angle) {
+        cancelAnimationFrame(brandFrame);
+        brandFrame = brandLastFrame = brandVelocity = 0;
+        brandAngle = brandTarget = angle;
+        brandFlip.style.transform = `rotateY(${angle}deg)`;
+        brandMark.toggleAttribute('data-vibe', angle === 180);
+        if (angle === 0 && brandFlipCount === 1) updateBrandFlip();
+      }
+
+      function animateBrandFlip(now) {
+        const elapsed = brandLastFrame ? Math.min((now - brandLastFrame) / 1000, .032) : 1 / 60;
+        brandLastFrame = now;
+        const returning = brandTarget === 0;
+        const stiffness = returning ? 780 : 235;
+        const damping = returning ? 34 : 22;
+        const steps = Math.ceil(elapsed * 120);
+        const dt = elapsed / steps;
+        for (let step = 0; step < steps; step++) {
+          brandVelocity += (stiffness * (brandTarget - brandAngle) - damping * brandVelocity) * dt;
+          brandAngle += brandVelocity * dt;
+        }
+        if (Math.abs(brandTarget - brandAngle) < .15 && Math.abs(brandVelocity) < 3) {
+          settleBrandFlip(brandTarget);
+          return;
+        }
+        brandFlip.style.transform = `rotateY(${brandAngle}deg)`;
+        brandFrame = requestAnimationFrame(animateBrandFlip);
+      }
+
+      function turnBrandTo(angle) {
+        if (angle === 0) {
+          clearTimeout(brandFlipTimer);
+          brandFlipTimer = 0;
+          brandVelocity = Math.min(brandVelocity, 0);
+        }
+        if (motionPreference.matches) {
+          settleBrandFlip(angle);
+          return;
+        }
+        brandTarget = angle;
+        brandMark.toggleAttribute('data-vibe', angle === 180);
+        if (!brandFrame) brandFrame = requestAnimationFrame(animateBrandFlip);
+      }
+
+      function updateBrandFlip() {
+        if (state.step === 1 || brandFlipCount >= 2 || brandFrame || brandTarget !== 0) return;
+        if (!brandVisible || document.hidden || document.querySelector('dialog[open]')) return;
+        if (!brandFlipReady) {
+          const first = brandFlipCount === 0;
+          const onTripPage = state.step === 4;
+          if (brandFlipTimer || (first && state.step !== brandFlipStage && !onTripPage)) return;
+          const delay = first
+            ? (onTripPage ? 8000 + Math.random() * 12000 : 450 + Math.random() * 900)
+            : 10000 + Math.random() * 6000;
+          brandFlipTimer = setTimeout(() => {
+            brandFlipTimer = 0;
+            brandFlipReady = true;
+            updateBrandFlip();
+          }, delay);
+          return;
+        }
+        brandFlipReady = false;
+        brandFlipCount++;
+        turnBrandTo(180);
+        if (brandFlipCount === 1) brandFlipTimer = setTimeout(() => turnBrandTo(0), 7000);
+      }
+
+      resetBrandFlip();
+      new IntersectionObserver(([entry]) => {
+        brandVisible = entry.intersectionRatio >= .9;
+        updateBrandFlip();
+      }, {threshold:.9}).observe(brandMark);
+      document.getElementById('help-dialog').addEventListener('close', updateBrandFlip);
+      document.addEventListener('visibilitychange', updateBrandFlip);
+      brandMark.closest('button').addEventListener('focus', () => {
+        if (brandTarget === 180) turnBrandTo(0);
+      });
+      motionPreference.addEventListener('change', () => {
+        if (motionPreference.matches) settleBrandFlip(brandTarget);
+      });
+
       function canEditApprovedTrip(record) {
         return record?.result === 'approved' && record.ownerId === employee.id;
       }
 
       function rememberApproval() {
+        if (bookingDemo) return;
         try {
           sessionStorage.setItem(approvalStorageKey, JSON.stringify({
             currentApproval, approvedTrip, approvalHistory,
@@ -493,7 +603,7 @@
         return {
           origin: state.origin, dest: state.dest, startDay: state.startDay, endDay: state.endDay,
           project: state.project, goal: state.goal, meetingId: state.meetingId, hotelStop: state.hotelStop,
-          outFlightId: state.outFlightId, retFlightId: state.retFlightId, hotelId: state.hotelId,
+          outFlightId: state.outFlightId, retFlightId: state.retFlightId, hotelId: state.hotelId, roomOverride: state.roomOverride,
           reason: state.reason, flight: getFlightsTotal(), stay: getHotelTotal(getHotel()), hotel: getHotel() ? hotelName(getHotel()) : null,
           overrun: getOverrunInfo()
         };
@@ -513,6 +623,7 @@
           ['Рейс туда', flightTime(OUTBOUND_FLIGHT_BY_ID,before.outFlightId), flightTime(OUTBOUND_FLIGHT_BY_ID,after.outFlightId)],
           ['Рейс обратно', flightTime(RETURN_FLIGHT_BY_ID,before.retFlightId), flightTime(RETURN_FLIGHT_BY_ID,after.retFlightId)],
           ['Проживание', before.hotel, after.hotel],
+          ...(before.hotelId === after.hotelId ? [['Номер', before.roomOverride || '', after.roomOverride || '']] : []),
           ['Проект', before.project, after.project],
           ['Цель поездки', before.goal, after.goal],
           ['Время встречи', String(before.meetingId), String(after.meetingId)],
@@ -521,10 +632,10 @@
         return fields.filter(([,a,b]) => a !== b);
       }
 
-      function getDirectExchange(trip) {
-        if (!editingTrip || !canEditApprovedTrip(approvedTrip)) return null;
-        const previous = approvedTrip.trip;
-        const baseline = approvedTrip.exchangeBase || previous;
+      function getDirectExchange(trip, record = editingTrip ? approvedTrip : null) {
+        if (!canEditApprovedTrip(record)) return null;
+        const previous = record.trip;
+        const baseline = record.exchangeBase || previous;
         const protectedFields = ['origin', 'dest', 'startDay', 'endDay', 'project', 'goal', 'meetingId', 'hotelStop'];
         if (protectedFields.some(field => trip[field] !== previous[field])) return null;
 
@@ -537,11 +648,11 @@
         const withinThreshold = (price, reference) =>
           Number.isFinite(price) && Number.isFinite(reference) && price * 100 <= reference * (100 + DIRECT_EXCHANGE_PERCENT);
 
-        if (flightChanges.length && (trip.overrun.flightOver || flightChanges.some(([field, flights]) => {
+        if (flightChanges.some(([field, flights]) => {
           const price = flights.get(trip[field])?.price;
           return !withinThreshold(price, flights.get(previous[field])?.price) ||
             !withinThreshold(price, flights.get(baseline[field])?.price);
-        }))) return null;
+        })) return null;
         if (hotelChanged && (!trip.hotelId || !previous.hotelId || trip.overrun.hotelOver ||
           !withinThreshold(trip.stay, previous.stay) || !withinThreshold(trip.stay, baseline.stay))) return null;
 
@@ -556,45 +667,14 @@
         return {...copy, delta};
       }
 
-      function markReviewChange(content, previous, key, style = 'value', badgeAbove = false) {
-        if (!previous) return content;
-        const id = 'old-variant-' + key;
-        const label = `<span class="review-change-label" aria-hidden="true">
-          <span class="review-change-pill"><span class="review-change-icon"></span><span>Что изменилось</span></span>
-        </span>`;
-        const preview = `<div class="step-peek review-old-variant" id="${id}" role="tooltip">
-          <strong class="review-old-title">Старый вариант</strong>${previous}
-        </div>`;
-        return `<div class="review-changed review-changed-${style}"${badgeAbove ? ' data-badge-above data-badge-centered' : ''} tabindex="0" aria-describedby="${id}">
-          ${content}${style === 'date' ? `<div class="review-date-change-details">${label}${preview}</div>` : label + preview}
-        </div>`;
-      }
-
-      function updateReviewChangeLabels() {
-        const placements = [...document.querySelectorAll('.review-changed-value:not([data-badge-centered])')].map(field => {
-          const card = field.closest('.review-booking-card');
-          const label = field.querySelector(':scope > .review-change-label');
-          if (!card || !label?.offsetWidth) return null;
-          const bounds = field.getBoundingClientRect();
-          const right = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight);
-          return [field, bounds.right + 16 + label.offsetWidth > right];
-        });
-        for (const [field, above] of placements.filter(Boolean)) field.toggleAttribute('data-badge-above', above);
-      }
-      window.addEventListener('resize', updateReviewChangeLabels);
-      document.fonts.ready.then(updateReviewChangeLabels);
-
-      function renderPreviousText(value) {
-        return `<div class="step-peek-row review-old-text">${esc(value || 'Не указано')}</div>`;
-      }
-
       function contextualChange(changes, field, display = value => value) {
         const change = changes.find(([label]) => label === field);
         if (!change) return '';
         const [, before, after] = change;
         const value = `<strong>${esc(display(after) || 'Не указано')}</strong>`;
         return `<div class="review-context-change"><span>${esc(field)}</span>
-          ${markReviewChange(value,renderPreviousText(display(before)),encodeURIComponent(field))}</div>`;
+          ${renderBookingComparison('context-' + encodeURIComponent(field), 'Ранее указано',
+            esc(display(before) || 'Не указано'), value, 'Текущий выбор', {personal:true})}</div>`;
       }
 
       const historyTimeZone = 'Europe/Moscow';
@@ -612,12 +692,29 @@
         return moscow.getTime() - moscowOffset;
       }
 
-      function resolveApproval(earliest = currentApproval.sentAt + 3500) {
+      function pendingPersonalApproval(record = currentApproval) {
+        const approval = record?.bookingIssue?.personalApprovals?.at(-1);
+        return approval && !approval.approvedAt ? approval : null;
+      }
+
+      function resolveApproval(earliest = (pendingPersonalApproval()?.at ?? currentApproval.bookingIssue?.replacedAt ?? currentApproval.sentAt) + 3500) {
         clearTimeout(approvalTimer);
         const pending = currentApproval;
         approvalTimer = setTimeout(() => {
           if (currentApproval !== pending || pending.result !== 'pending') return;
           if (Date.now() < earliest) return resolveApproval(earliest);
+          const personalApproval = pendingPersonalApproval(pending);
+          if (personalApproval) {
+            personalApproval.approvedAt = Date.now();
+            pending.result = 'replacement';
+            rememberApproval();
+            if (state.step === 4) {
+              render();
+              refreshOpenTripHistory();
+            }
+            return;
+          }
+          if (beginBookingReplacement()) return;
           const acceptedAt = Date.now();
           const previousPill = document.querySelector('.trip-page [data-action="trip-history"]')?.getBoundingClientRect();
           const hadDocuments = Boolean(document.querySelector('.trip-page [data-action="trip-documents"]'));
@@ -631,15 +728,7 @@
               updated.innerHTML = renderStep4();
               document.querySelector('.trip-page-actions').replaceWith(updated.content.querySelector('.trip-page-actions'));
             } else render();
-            const history = document.querySelector('#help-dialog[open] .trip-page-history');
-            if (history) {
-              const openChanges = new Set([...history.querySelectorAll('.trip-history-change[open]')].map(item => item.dataset.change));
-              history.outerHTML = tripHistoryContent();
-              for (const item of document.querySelectorAll('#help-dialog .trip-history-change')) {
-                item.open = openChanges.has(item.dataset.change);
-              }
-              layoutTripDialog(document.getElementById('help-dialog'), true);
-            }
+            refreshOpenTripHistory();
             if (!motionPreference.matches && previousPill) {
               const pill = document.querySelector('.trip-page [data-action="trip-history"]');
               const documents = document.querySelector('.trip-page [data-action="trip-documents"]');
@@ -654,16 +743,20 @@
       }
 
       function restoreTrip(trip) {
-        Object.assign(state, trip);
+        Object.assign(state, {roomOverride:null}, trip);
         state.step = 4;
         state.approvalComplete = currentApproval?.result === 'approved';
         state.openPopover = null;
         state.infoTip = null;
         state.hoverFlightId = null;
         state.originalDates = null;
+        state.changeReason = '';
+        state.reasonError = false;
       }
 
       const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const assistantText = text => esc(text.replace(/(?<![\p{L}\d])(?:а|без|в|во|для|до|за|и|из|к|ко|на|над|не|но|о|об|от|по|под|при|про|с|со|у|через) (?=\S)/giu,
+        match => match.trimEnd() + '\u00a0').replace(/оплатим (?=поездку|отель|билеты)/gi, match => match.trimEnd() + '\u00a0'));
       const toTime = minutes => {
         const local = ((minutes % 1440) + 1440) % 1440;
         return String(Math.floor(local / 60)).padStart(2, '0') + ':' + String(local % 60).padStart(2, '0');
@@ -775,23 +868,17 @@
           .replace(/([^\s,]+),? ([0-9][0-9/а-я-]*)$/iu, (match) => match.replace(/ (?=[0-9])/, '\u00a0')));
       }
 
-      function getFlightOverage(flight) {
-        return Math.max(0, (flight?.price || 0) - FLIGHT_LIMIT);
-      }
-
       function getOverrunInfo() {
-        const flightOver = [getOutFlight(), getRetFlight()]
-          .reduce((total, flight) => total + getFlightOverage(flight), 0);
         const hotel = getHotel();
         const hTotal = getHotelTotal(hotel);
         const hLimit = getHotelLimitTotal();
         const hotelOver = hotel && hTotal > hLimit ? hTotal - hLimit : 0;
 
         return {
-          flightOver,
+          flightOver: 0,
           hotelOver,
-          totalOver: flightOver + hotelOver,
-          hasOver: flightOver > 0 || hotelOver > 0
+          totalOver: hotelOver,
+          hasOver: hotelOver > 0
         };
       }
 
@@ -914,11 +1001,11 @@
         } else state.dateDraft = [day, null];
       }
 
-      function updateCalendarText(element, text, animate, direction = 1) {
+      function updateCalendarText(element, text, animate, direction = 1, duration = 700) {
         const current = element.lastElementChild;
         if (current.textContent === text) return;
         const incoming = current.getAnimations()[0];
-        if (animate && text && incoming && Number(incoming.currentTime) < 180) {
+        if (animate && text && incoming && Number(incoming.currentTime) < Math.min(180, duration / 4)) {
           current.textContent = text;
           return;
         }
@@ -940,12 +1027,12 @@
             filter:`blur(${(outgoing ? progress : 1 - progress) * 2}px)`
           };
         });
-        current.animate(frames(true), {duration:700, fill:'forwards'}).finished.then(() => current.remove(), () => {});
-        next.animate(frames(false), {duration:700});
+        current.animate(frames(true), {duration, fill:'forwards'}).finished.then(() => current.remove(), () => {});
+        next.animate(frames(false), {duration});
       }
 
-      function updateCalendarNumbers(element, text, animate) {
-        const parts = text.split(/(\d+)/);
+      function updateCalendarNumbers(element, text, animate, split = /(\d+)/, duration = 700) {
+        const parts = text.split(split);
         if (!element.hasChildNodes()) {
           parts.forEach((part, index) => {
             if (index % 2 === 0) {
@@ -964,7 +1051,7 @@
           if (node.nodeType === Node.TEXT_NODE) {
             if (node.data !== part) node.data = part;
           } else {
-            updateCalendarText(node, part, animate);
+            updateCalendarText(node, part, animate, 1, duration);
           }
         });
       }
@@ -1269,65 +1356,84 @@
         </div>`;
       }
 
-      function renderTripDates(canEdit, originalDates = state.originalDates) {
-        const open = state.openPopover === 'review-dates';
-        const current = tripDateRange(state.startDay, state.endDay);
-        const previous = originalDates ? tripDateRange(...originalDates) : '';
+      function renderTripDates(canEdit, days = [state.startDay, state.endDay], changed = false) {
+        const open = canEdit && state.openPopover === 'review-dates';
+        const current = tripDateRange(...days);
         const content = `${icon('date')} <span>${esc(current)}</span>`;
         const dates = canEdit ? `<button class="trip-date-value" type="button" data-action="open-pop" data-pop="review-dates"
-          aria-haspopup="dialog" aria-controls="trip-date-calendar" aria-expanded="${open}">${content}</button>`
+          aria-haspopup="dialog" aria-controls="trip-date-calendar" aria-expanded="${open}" aria-label="Изменить даты, ${esc(current)}">${content}
+          <span class="trip-date-edit-icon" aria-hidden="true">${icon('edit',15)}</span></button>`
           : `<span class="trip-date-value">${content}</span>`;
-        return `<div class="trip-date-meta">
-          ${markReviewChange(dates, previous && previous !== current ? renderPreviousText(previous) : '', 'trip-dates', 'date')}
+        return `<div class="trip-date-meta"${changed ? ' data-date-changed' : ''}>
+          ${dates}
           ${open ? renderCalendarPopover() : ''}
         </div>`;
       }
+
+      function renderTicketHeader(steps) {
+        const dock = state.step !== 5;
+        return `${dock ? '<div class="ticket-heading-dock">' : ''}<header class="ticket-heading">
+          <div class="ticket-heading-copy">
+          ${renderTripTitle(state.goal || 'Командировка')}
+          <div class="trip-meta"><span>${icon('route')} ${esc(state.origin)} – ${esc(state.dest)}</span>
+            ${renderTripDates(true, undefined, hasPersonalDateChange(editingTrip ? approvedTrip?.trip : null))}
+          </div>
+          </div>
+          <div class="journey-step-shell">
+            <nav class="ticket-steps" aria-label="Шаги командировки">
+              ${steps.map(([stage, name, disabled, preview, glyph, completed]) => `<div class="ticket-step-anchor" data-ticket-step="${stage}">
+                <button type="button" class="step-card ticket-step" data-action="go-step"
+                data-step="${stage}" aria-label="${name}" ${preview ? `aria-describedby="step-peek-${stage}"` : ''} ${stage === state.step ? 'aria-current="step"' : ''} ${completed ? 'data-completed' : ''} ${disabled ? 'disabled' : ''}>
+                ${glyph === 'skip-stay' ? '<span class="ui-icon step-skip-stay-icon" aria-hidden="true"></span>' : icon('step-' + glyph + '-blue',24)}${stage === state.step ? `<span>${name}</span>` : ''}
+              </button>
+                ${renderStepPreview(stage, preview)}
+              </div>`).join('')}
+            </nav>
+          </div>
+        </header>${dock ? '</div>' : ''}`;
+      }
+
+      document.addEventListener('pointerover', event => {
+        if (event.pointerType !== 'mouse') return;
+        const anchor = event.target.closest('.ticket-step-anchor');
+        const nav = anchor?.closest('.ticket-steps');
+        if (!nav || event.target.closest('.step-peek')) return;
+        const step = anchor.dataset.ticketStep;
+        if (!anchor.querySelector('[data-peek]')) {
+          delete nav.dataset.livePeek;
+          delete nav.dataset.peekSwap;
+          return;
+        }
+        if (nav.dataset.livePeek && nav.dataset.livePeek !== step) nav.dataset.peekSwap = '';
+        nav.dataset.livePeek = step;
+      });
+      document.addEventListener('pointerout', event => {
+        const nav = event.target.closest('.ticket-steps');
+        if (!nav || nav.contains(event.relatedTarget)) return;
+        delete nav.dataset.livePeek;
+        delete nav.dataset.peekSwap;
+      });
 
       function renderStepsBar() {
         const out = getOutFlight();
         const back = getRetFlight();
         const hotel = getHotel();
-        const active = state.step === 5 ? 2 : state.step === 3 ? 1 : 0;
-        const cap = active + 1;
-        const progress = active ? cap : out && back ? 1 : out ? .985 : .955;
         const flightPreview = renderFlightPreview(out, true, state, true) + renderFlightPreview(back, false, state, true);
-        const hotelPreview = renderHotelPreview(hotel, hotel ? hotelName(hotel) : '', getNights(), true);
+        const skippedHotel = !hotel && (state.step === 5 || state.reviewReached);
+        const hotelPreview = hotel ? renderHotelPreview(hotel, hotelName(hotel), getNights(), true)
+          : skippedHotel ? renderStepPreviewCard(3, `${icon('skip-stay',24)}
+            <span class="step-peek-copy"><strong>Без отеля</strong></span>`) : '';
         const summaryPreview = out && back ? renderStepPreviewCard(5, `
           ${icon('progress-review', 20)}
           <span class="step-peek-copy"><strong>Сводка поездки</strong><small>Согласует ${esc(getProjectObj().manager)}</small></span>`) : '';
-        const completed = [Boolean(out && back), Boolean(hotel) || active === 2, false];
         const steps = [
-          [2, 'Билеты', false, flightPreview, 'plane'],
-          [3, 'Проживание', !out || !back, hotelPreview, 'stay'],
-          [5, 'Сводка', !out || !back, summaryPreview, 'review']
+          [2, 'Билеты', false, flightPreview, 'plane', Boolean(out && back)],
+          [3, 'Проживание', !out || !back, hotelPreview, skippedHotel ? 'skip-stay' : 'stay', Boolean(hotel || skippedHotel)],
+          [5, 'Сводка', !out || !back, summaryPreview, 'review', state.reviewReached && state.step !== 5]
         ];
 
-        const selection = state.step === 2 || state.step === 3;
-        return `
-          ${selection ? '<div class="selection-hero"><div class="selection-hero-panel">' : '<div class="review-journey-header">'}
-          <div class="trip-heading">
-            <div class="review-heading-line">
-              ${renderTripTitle(state.goal || 'Командировка')}
-            </div>
-            <div class="trip-meta"><span>${icon('route')} <span class="trip-meta-route" title="${esc(state.origin)} – ${esc(state.dest)}">${esc(state.origin)} – ${esc(state.dest)}</span></span>
-              ${renderTripDates(true, editingTrip && approvedTrip ? [approvedTrip.trip.startDay, approvedTrip.trip.endDay] : state.originalDates)}</div>
-          </div>
-          <div class="journey-step-shell">
-            <nav class="steps-bar speed-steps" aria-label="Шаги командировки">
-              ${renderJourneyFill(progress, cap)}
-              ${steps.map(([stage, name, disabled, preview, glyph], i) => `
-                <button class="step-card ${i <= active ? 'active' : ''}" type="button"
-                  data-action="go-step" data-step="${stage}" ${i === active ? 'aria-current="step"' : ''} ${disabled ? 'disabled' : ''}
-                  ${preview ? `aria-describedby="step-peek-${stage}"` : ''}>
-                  <span class="sc-dot step-glyph" data-complete="${completed[i]}" aria-hidden="true">
-                    ${icon('step-' + glyph + '-glyph',24)}
-                    ${completed[i] ? `<span class="step-glyph-blue">${icon('step-' + glyph + '-blue',24)}</span>` : ''}
-                  </span>
-                  <span class="sc-label">${name}</span>
-                </button>`).join('')}
-            </nav>
-            ${steps.map(([stage, , , preview]) => renderStepPreview(stage, preview)).join('')}
-          </div>${selection ? '</div></div>' : '</div>'}`;
+        return renderTicketHeader(steps);
+
       }
 
       function getArrival(flight) {
@@ -1460,52 +1566,127 @@
           ['out', state.origin, state.dest, state.startDay],
           ['ret', state.dest, state.origin, state.endDay]
         ];
-        return `<div class="flight-module" data-active-route="${state.flightTab}">
+        return `<div class="flight-module ticket-flights" data-active-route="${state.flightTab}" ${getOutFlight() ? 'data-out-picked' : ''}>
           <div class="flight-direction-dock">
             <div class="dir-tabs" role="group" aria-label="Направление перелёта">
-              ${routes.map(([tab, from, to, day]) => `
+              ${routes.map(([tab, , , day]) => `
                 <button type="button" class="dir-tab ${state.flightTab === tab ? 'active' : ''}" data-action="flight-tab" data-tab="${tab}"
                   aria-pressed="${state.flightTab === tab}" aria-controls="flight-route-${tab}">
-                  ${icon('direction',36)}<span><strong>${esc(from)} – ${esc(to)}</strong><small>${dayLabel(day)}</small></span>
+                  ${icon('direction',36)}<span><strong>${tab === 'out' ? 'Туда' : 'Обратно'}</strong>
+                    <small class="dir-tab-date">${dayLabel(day)}</small>
+                    <small class="dir-tab-short-date" aria-hidden="true">${tripDayText(day)}</small></span>
                 </button>`).join('')}
             </div>
           </div>
           <div class="flight-routes">
-            ${routes.map(([tab, from, to]) => renderFlightRoute(tab, from, to)).join('')}
+            ${routes.map(([tab, from, to]) => renderFlightRoute(tab, from, to, false, true)).join('')}
           </div>
         </div>`;
       }
 
-      function renderFlightRoute(tab, from, to, showTimeline = true) {
+      function meetingBufferLabel(buffers) {
+        const from = Math.min(...buffers);
+        const to = Math.max(...buffers);
+        const duration = minutes => minutes < 60 ? `${minutes}\u00a0мин`
+          : `${Math.floor(minutes / 60)}\u00a0ч${minutes % 60 ? ` ${minutes % 60}\u00a0мин` : ''}`;
+        if (from === to) return `До встречи ${duration(from)}`;
+        return `До встречи ${to < 60 ? `${from}–${duration(to)}` : `${duration(from)} – ${duration(to)}`}`;
+      }
+
+      function renderTicketGroups(flights, outbound, renderCard) {
+        if (!flights.length) return '';
+        if (!outbound) {
+          const groups = [
+            ['Прилетите до вечера', flights.filter(flight => flight.arrMin < 18 * 60)],
+            ['Прилетите вечером', flights.filter(flight => flight.arrMin >= 18 * 60 && flight.arrMin < 22 * 60)],
+            ['Прилетите поздно', flights.filter(flight => flight.arrMin >= 22 * 60 && !flight.nextDay)],
+            ['Прилетите на следующий день', flights.filter(flight => flight.nextDay)]
+          ];
+          return groups.map(([title, items]) => items.length
+            ? `<div class="ticket-flight-group"><h2>${title}</h2>${items.map(renderCard).join('')}</div>` : '').join('');
+        }
+        const meeting = getMeeting().minutes;
+        const hasMeeting = getDestObj().office && meeting !== null;
+        const groups = [[], [], []];
+        const spareTime = flight => meeting - getArrival(flight);
+        const score = flight => hasMeeting ? Math.abs(spareTime(flight) - 75) : Math.abs(flight.depMin - 600);
+        const best = flights
+          .filter(flight => !hasMeeting || spareTime(flight) >= 15)
+          .reduce((current, flight) => !current || score(flight) < score(current) ? flight : current, null);
+        for (const flight of flights) {
+          const group = flight === best ? 0 : hasMeeting && spareTime(flight) < 45 ? 2 : 1;
+          groups[group].push(flight);
+        }
+        const titles = ['Лучше всего подходит', hasMeeting ? 'Есть запас времени' : 'Другие рейсы', 'Мало времени до встречи'];
+        return groups.map((items, i) => items.length
+          ? `<div class="ticket-flight-group" data-tone="${i}"><h2><span>${titles[i]}</span>${hasMeeting
+            ? `<span class="flight-meeting-buffer">${meetingBufferLabel(items.map(spareTime))}</span>` : ''}</h2>${items.map(renderCard).join('')}</div>` : '').join('');
+      }
+
+      function isNightFlight(flight) {
+        return flight.depMin < 6 * 60 || flight.arrMin < 6 * 60 || flight.nextDay;
+      }
+
+      function renderFlightRoute(tab, from, to, showTimeline = true, grouped = false) {
         const active = tab === state.flightTab;
         const outbound = tab === 'out';
         const scheduled = OFFICE_FLIGHTS[state.dest]?.[tab] || (outbound ? OUTBOUND_FLIGHTS : RETURN_FLIGHTS);
         const selected = outbound ? getOutFlight() : getRetFlight();
-        const options = selected && !scheduled.includes(selected)
+        const inPicker = !showTimeline && !grouped;
+        const replacing = inPicker && (pendingBookingIssue()?.tab === tab || pendingBookingPlan()?.steps.includes(tab));
+        const originalDate = replacing && pendingBookingPlan()?.dateShift ? pendingBookingPlan().originalTrip.endDay : null;
+        const differentDate = originalDate && bookingPicker?.day && bookingPicker.day !== originalDate;
+        const limitedReturn = Boolean(originalDate && !differentDate);
+        const options = replacing ? scheduled.filter(flight => differentDate || flight.id !== selected?.id)
+          : selected && !scheduled.includes(selected)
           ? [...scheduled, selected].sort((a, b) => a.depMin - b.depMin) : scheduled;
-        const isOverLimit = flight => getFlightOverage(flight) > 0;
-        const expanded = state.extraFlights?.[tab] ?? Boolean(selected && isOverLimit(selected));
-        const renderCard = flight => renderFlightCard(flight, tab, from, to, active, selected?.id === flight.id, isOverLimit(flight));
-        const isEarly = flight => flight.depMin < 12 * 60;
-        const earlier = !outbound && options.some(flight => isEarly(flight) && flight.id !== selected?.id);
+        const renderCard = flight => renderFlightCard(flight, tab, from, to, active, selected?.id === flight.id);
+        const isEarly = flight => flight.depMin < (state.dest === 'Санкт-Петербург' ? 16 : 12) * 60;
+        const earlier = !inPicker && !outbound && options.some(flight => !isNightFlight(flight) && isEarly(flight) && flight.id !== selected?.id);
         const showEarlier = Boolean(state.showEarlierReturns);
         const visible = options.filter(flight => {
-          if (!showTimeline && flight.id === selected?.id) return false;
+          if (replacing) return true;
+          if (inPicker && flight.id === selected?.id) return false;
+          if (isNightFlight(flight) && flight.id !== selected?.id) return false;
           return !earlier || showEarlier || !isEarly(flight) || flight.id === selected?.id;
         });
-        const cards = renderApprovalOptions({
-          standard: visible.filter(flight => !isOverLimit(flight)),
-          extra: visible.filter(isOverLimit),
-          open: expanded,
-          action: 'extra-flights',
-          id: 'flight-extra-options-' + tab,
-          title: 'Нет рейсов в лимите',
-          renderCard,
-        });
+        const meeting = getMeeting().minutes;
+        const late = (grouped || inPicker) && outbound && getDestObj().office && meeting !== null
+          ? visible.filter(flight => getArrival(flight) > meeting) : [];
+        const onTime = visible.filter(flight => !late.includes(flight));
+        const showLate = state.showLateOutbound;
+        const lateToggle = `<button type="button" class="btn-secondary earlier-flights" data-action="toggle-late-outbound" ${active ? '' : 'inert'}
+          aria-expanded="${showLate}" aria-controls="ticket-late-outbound">${showLate ? 'Скрыть остальные рейсы' : 'Показать остальные рейсы'}</button>`;
+        const limitedGroups = limitedReturn ? [
+          ['Утром', options.find(flight => flight.depMin >= 5 * 60 && flight.depMin < 12 * 60)],
+          ['Поздно вечером', options.findLast(flight => flight.depMin >= 21 * 60)]
+        ].filter(([,flight]) => flight) : [];
+        const lateCards = late.length ? (inPicker ? `<div class="ticket-flight-group" data-tone="3">
+          <h2>Опаздываете на встречу</h2>${late.map(renderCard).join('')}</div>` : `<div class="late-flight-section">
+          ${showLate ? '' : lateToggle}
+          <div id="ticket-late-outbound" class="ticket-flight-group" data-tone="3" ${showLate ? '' : 'hidden'}>
+            ${showLate ? `<h2 tabindex="-1">Опаздываете на встречу</h2>${late.map(renderCard).join('')}` : ''}
+          </div>
+          ${showLate ? lateToggle : ''}</div>`) : '';
+        const standardCards = (grouped || inPicker ? renderTicketGroups(onTime, outbound, renderCard)
+          : onTime.map(renderCard).join('')) + lateCards;
+        const cards = limitedReturn ? (limitedGroups.map(([title, flight]) =>
+          `<div class="ticket-flight-group"><h2>${title}</h2>${renderCard(flight)}</div>`).join('')
+          || '<p class="booking-date-empty">На эту дату других рейсов нет.</p>')
+          : standardCards;
 
         return `<section class="flight-route" id="flight-route-${tab}" data-flight-route="${tab}" data-active="${active}" aria-label="${esc(from)} – ${esc(to)}">
           ${showTimeline ? `<div class="timeline-card" id="timeline-card-${tab}" aria-label="План дня">${buildTimelineHTML(tab)}</div>` : ''}
           <div class="flight-list" aria-label="Доступные рейсы">
+            ${grouped ? `<div class="ticket-meeting">
+              <span>${outbound ? (meeting === null ? 'Время встречи' : 'Подобрали с учётом встречи') : 'Подобрали по времени возвращения'}</span>
+              ${outbound && getDestObj().office ? `<div class="ticket-meeting-controls" ${active ? '' : 'inert'}><button class="tl-hotel-switch" type="button" data-action="toggle-hotel-stop"
+                role="switch" aria-checked="${state.hotelStop}">
+                <span class="switch ${state.hotelStop ? 'on' : ''}"><span class="switch-knob"></span></span>Завезти вещи в отель
+              </button><button type="button" data-action="edit-meeting" data-time-anchor="ticket" aria-haspopup="dialog" aria-expanded="false">
+                ${meeting === null ? 'Указать' : 'Встреча ' + toTime(meeting)} ${icon('edit',16)}
+              </button></div>` : ''}
+            </div>` : ''}
             ${earlier ? `<button type="button" class="btn-secondary earlier-flights" data-action="toggle-earlier-returns"
               aria-expanded="${showEarlier}" ${active ? '' : 'inert'}>${showEarlier ? 'Скрыть более ранние рейсы' : 'Показать более ранние рейсы'}</button>` : ''}
             ${cards}
@@ -1522,7 +1703,7 @@
           <span class="fc-city">${flight.toAirport || airportCodes[city] || '—'}</span></span>`;
       }
 
-      function renderFlightCard(f, tab, from, to, active, chosen, over, pickable = true) {
+      function renderFlightCard(f, tab, from, to, active, chosen, pickable = true) {
         const day = tab === 'out' ? state.startDay : state.endDay;
         return `<article class="flight-card ${chosen ? 'selected' : ''}" data-hover-flight="${f.id}">
           <div class="flight-card-face">
@@ -1532,37 +1713,33 @@
               <div class="fc-duration"><span>В пути ${f.duration}</span><span class="fc-connector" aria-hidden="true"></span><span class="fc-direct">Прямой</span></div>
               ${renderFlightArrival(f, day, to)}
             </div>
-            ${active ? `<span class="fc-bag">Ручная кладь ${icon('bag',24)}</span>` : ''}
+            <span class="fc-bag">${icon('flight-no-baggage',24)}${icon('bag',24)}</span>
           </div>
           ${pickable ? `<button type="button" class="booking-card-hit" data-action="pick-${tab}" data-id="${f.id}" ${active ? '' : 'inert'}
-            aria-label="${esc(f.airline)}, ${f.number ? esc(f.number) + ', ' : ''}${f.depart}–${f.arrive}${f.nextDay && day ? ', прилёт ' + tripDayText(Number(day) + 1) : ''}${over ? ', выше лимита' : ''}, ${esc(f.bag)}" aria-pressed="${chosen}"></button>` : ''}
+            aria-label="${esc(f.airline)}, ${f.number ? esc(f.number) + ', ' : ''}${f.depart}–${f.arrive}${f.nextDay && day ? ', прилёт ' + tripDayText(Number(day) + 1) : ''}, ${esc(f.bag)}" aria-pressed="${chosen}"></button>` : ''}
         </article>`;
       }
 
-      function renderApprovalOptions({standard, extra, open, action, id, title, renderCard}) {
-        const withinLimit = standard.map(renderCard).join('');
-        if (!extra.length) return withinLimit;
-        const isHotels = action === 'extra-hotels';
-        const label = isHotels ? (open ? 'Скрыть дополнительные отели' : 'Посмотреть')
-          : (open ? 'Скрыть варианты' : 'Посмотреть');
-        return withinLimit + `<section class="extra-approval-options ${isHotels ? 'hotel-extra-list' : 'flight-extra-list'}" aria-labelledby="${id}-title">
+      function renderHotelApprovalOptions({hasStandard, extra, open}) {
+        if (!extra.length) return '';
+        return `<section class="extra-approval-options hotel-extra-list" aria-labelledby="hotel-extra-options-title">
           <div class="extra-approval-intro">
             <span class="extra-approval-avatar" aria-hidden="true"></span>
             <div class="extra-approval-copy">
-              <h2 id="${id}-title">${standard.length ? 'Ничего не подошло?' : title}</h2>
-              <p>Можешь посмотреть ещё варианты, ${isHotels ? '' : '<br>'}но их нужно дополнительно согласовать</p>
+              <h2 id="hotel-extra-options-title">${hasStandard ? 'Ничего не подошло?' : 'Нет отелей в лимите'}</h2>
+              <p>Можешь посмотреть ещё варианты, но их нужно дополнительно согласовать</p>
             </div>
-            <button type="button" class="text-action extra-approval-toggle" data-action="${action}" aria-expanded="${Boolean(open)}" aria-controls="${id}">
-              ${label}
+            <button type="button" class="text-action extra-approval-toggle" data-action="extra-hotels" aria-expanded="${Boolean(open)}" aria-controls="hotel-extra-options">
+              ${open ? 'Скрыть дополнительные отели' : 'Посмотреть'}
             </button>
           </div>
-          <div id="${id}"${open ? '' : ' hidden'}>${open ? extra.map(renderCard).join('') : ''}</div>
+          <div id="hotel-extra-options"${open ? '' : ' hidden'}>${open ? extra.map(renderHotelCard).join('') : ''}</div>
         </section>`;
       }
 
       function renderReviewFlightRoute(item, from, to, glyph, day) {
         return `<div class="review-flight-route">
-          ${icon(glyph,24)}
+          ${glyph ? icon(glyph,24) : ''}
           ${airlineLogos[item.airline] ? renderCarrier(item.airline, 'review-carrier') : ''}
           <span class="fc-end"><strong class="fc-time">${item.depart}</strong><span class="fc-city">${item.fromAirport || airportCodes[from] || '—'}</span></span>
           <div class="fc-duration"><span>В пути ${item.duration}</span><span class="fc-connector" aria-hidden="true"></span><span class="fc-direct">Прямой</span></div>
@@ -1570,89 +1747,431 @@
         </div>`;
       }
 
-      function renderReviewBookings(changes = [], before = null, tripPage = false) {
+      function bookingReplacementOptions(tab) {
+        const outbound = tab === 'out';
+        const original = pendingBookingIssue()?.originalTrip;
+        const selected = original
+          ? (outbound ? OUTBOUND_FLIGHT_BY_ID.get(original.outFlightId) : RETURN_FLIGHT_BY_ID.get(original.retFlightId))
+          : outbound ? getOutFlight() : getRetFlight();
+        if (!selected) return [];
+        const flights = OFFICE_FLIGHTS[state.dest]?.[tab] || (outbound ? OUTBOUND_FLIGHTS : RETURN_FLIGHTS);
+        return flights.filter(flight => !isNightFlight(flight) && flight.id !== selected.id)
+          .sort((a,b) => Math.abs(a.depMin - selected.depMin) - Math.abs(b.depMin - selected.depMin) ||
+            Math.abs(a.arrMin - selected.arrMin) - Math.abs(b.arrMin - selected.arrMin));
+      }
+
+      function pendingBookingIssue() {
+        return currentApproval?.result === 'replacement' || pendingPersonalApproval()
+          ? currentApproval.bookingIssue : null;
+      }
+
+      function unresolvedBookingIssue() {
+        const issue = pendingBookingIssue();
+        if (!issue?.tab) return null;
+        const field = issue.tab === 'out' ? 'outFlightId' : 'retFlightId';
+        return state[field] === issue.originalTrip[field] ? issue : null;
+      }
+
+      function bookingScenarios(record) {
+        if (bookingDemo === 'sequence') return bookingDemoSequence;
+        if (bookingDemo) return [bookingDemo];
+        if (record.hotelReplacementFollowUp) return ['room','hotel','all'];
+        const original = record.bookingIssueArchive?.[0]?.issue.originalTrip ?? record.bookingIssue?.originalTrip ?? record.trip;
+        if (!original.hotelId || getAvailableHotels(original.dest).length < 2) return ['flight','date'];
+        const issues = [...(record.bookingIssueArchive || []).map(({issue}) => issue), record.bookingIssue].filter(Boolean);
+        if (!issues.some(issue => issue.dateShift) && issues.some(issue => issue.steps?.some(step => step === 'room' || step === 'hotel'))) {
+          return ['flight','room','hotel','all'];
+        }
+        return bookingDemoSequence;
+      }
+
+      function beginBookingReplacement() {
+        if (!currentApproval.hotelReplacementFollowUp && (approvedTrip || currentApproval.changes.length)) return false;
+        const previousIssue = currentApproval.bookingIssue;
+        if (previousIssue && !previousIssue.replacedAt) return false;
+        const nextIndex = (currentApproval.bookingIssueArchive?.length ?? 0) + Number(Boolean(previousIssue));
+        const scenario = bookingScenarios(currentApproval)[nextIndex];
+        if (!scenario) return false;
+        const tab = scenario === 'return' ? 'ret'
+          : scenario === 'no-match' ? 'out' : ['out','ret'].find(direction => bookingReplacementOptions(direction).length) ?? 'out';
+        const plan = scenario === 'all' ? [...['out','ret'].filter(direction => bookingReplacementOptions(direction).length), 'hotel']
+          : scenario === 'date' ? ['ret'] : scenario === 'room' || scenario === 'hotel' ? [scenario] : null;
+        if (previousIssue) {
+          (currentApproval.bookingIssueArchive ??= []).push({issue:previousIssue, trip:currentApproval.trip, approvedAt:Date.now()});
+        }
+        currentApproval.result = 'replacement';
+        currentApproval.bookingIssue = {at:Date.now(), originalTrip:currentApproval.trip,
+          ...(plan ? {steps:plan, choices:{}} : {tab, ...(scenario === 'no-match' ? {noMatch:true} : {})}),
+          ...(scenario === 'date' ? {dateShift:true} : {})};
+        rememberApproval();
+        state.step = 4;
+        render();
+        refreshOpenTripHistory();
+        return true;
+      }
+
+      function acceptBookingReplacement(id, button, event = {detail:0}) {
+        const issue = unresolvedBookingIssue();
+        if (!issue || pendingPersonalApproval() || currentApproval.ownerId !== employee.id) return;
+        const flight = replacementCandidate(issue, issue.tab);
+        if (!flight || flight.id !== id) return;
+        const draft = tripPageDraft();
+        const needsReason = draft.hotelOverrun;
+        if (!validateTripChangeReason(needsReason)) return;
+        state[issue.tab === 'out' ? 'outFlightId' : 'retFlightId'] = flight.id;
+        submitBookingReplacement(snapshot(), button, event, needsReason, draft.count > 0);
+      }
+
+      function submitBookingReplacement(trip, button, event, needsReason = false, includesPersonalChanges = false) {
+        const issue = pendingBookingIssue();
+        issue.replacementBase = currentApproval.trip;
+        const field = issue.tab === 'out' ? 'Рейс туда' : issue.tab === 'ret' ? 'Рейс обратно' : null;
+        issue.additionalChanges = tripChanges(issue.replacementBase, trip).filter(([name]) => name !== field);
+        issue.replacedAt = Date.now();
+        if (includesPersonalChanges) issue.includesPersonalChanges = true;
+        if (needsReason) issue.reason = state.changeReason.trim();
+        state.changeReason = '';
+        state.reasonError = false;
+        currentApproval.trip = {...trip, reason: currentApproval.trip.reason || trip.reason};
+        currentApproval.result = 'pending';
+        rememberApproval();
+        showTripSubmitted(button, event, null);
+      }
+
+      function submitPersonalBookingChanges(button, event) {
+        const issue = pendingBookingIssue();
+        const {trip, changes, count, hotelOverrun: needsReason} = tripPageDraft();
+        if (!issue || pendingPersonalApproval() || !count || !validateTripChangeReason(needsReason)) return;
+        (issue.personalApprovals ??= []).push({
+          at:Date.now(), before:currentApproval.trip, trip, changes, reason:needsReason ? state.changeReason.trim() : '',
+        });
+        currentApproval.trip = trip;
+        currentApproval.result = 'pending';
+        state.changeReason = '';
+        state.reasonError = false;
+        rememberApproval();
+        showTripSubmitted(button, event, null);
+      }
+
+      const restoreSuggestedReplacement = '<button type="button" class="btn-secondary" data-action="restore-booking-suggestion">Вернуть предложенный</button>';
+
+      function renderBookingReplacement(issue, mixed, datesChanged) {
+        const outbound = issue.tab === 'out';
+        const selected = outbound ? getOutFlight() : getRetFlight();
+        const option = replacementCandidate(issue, issue.tab);
+        const difference = option && selected ? option.depMin - selected.depMin : 0;
+        const offset = Math.abs(difference);
+        const minuteForms = {one:'минуту', few:'минуты', many:'минут'};
+        const shift = offset === 60 ? 'час' : offset >= 60
+          ? `${Math.floor(offset / 60)}\u00a0ч${offset % 60 ? ` ${offset % 60}\u00a0мин` : ''}`
+          : `${offset}\u00a0${minuteForms[new Intl.PluralRules('ru').select(offset)]}`;
+        const meeting = getMeeting().minutes;
+        const arrival = option && outbound && getDestObj().office && meeting !== null
+          ? `, ${difference > 0 ? 'но' : 'и'} к ${toTime(meeting)} на встречу успеете` : '';
+        const departure = difference ? `на ${shift} ${difference < 0 ? 'раньше' : 'позже'}` : 'в то же время';
+        const chosen = Boolean(option && issue.choices?.[issue.tab] === option.id);
+        const canRestore = chosen && replacementCandidate({...issue, choices:null}, issue.tab);
+        const message = !option ? 'Подходящих рейсов нет. Выберите другой вариант.'
+          : mixed && datesChanged ? 'Обновил даты. Можно отправить всё или только ваши изменения.'
+          : mixed ? 'Отправьте всё или пока отложите замену рейса.'
+          : chosen ? 'Вы сами выбрали замену рейса.'
+          : outbound && arrival ? `Вылет ${departure}${arrival}.`
+          : outbound ? `Рейс туда недоступен. Вылет ${departure}.`
+          : `Обратный рейс недоступен. Вылет ${departure}.`;
+        return `<div class="trip-continuation is-inline booking-replacement" data-avatar-mood="neutral" data-assistant-key="booking-replacement-${esc(option?.id)}-${chosen}-${mixed}-${datesChanged}">
+          <span class="trip-avatar" aria-hidden="true"></span>
+          <div class="trip-assistant">
+            <p class="trip-assistant-message" role="status">${assistantText(message)}</p>
+            <div class="assistant-trip-options">
+              ${mixed ? '<button type="button" class="btn-secondary" data-action="submit-only-personal">Отправить только мои изменения</button>'
+                : canRestore ? restoreSuggestedReplacement : ''}
+              ${option ? `<button type="button" class="btn-primary" data-action="accept-booking-replacement" data-id="${esc(option.id)}">${mixed ? 'Отправить всё' : chosen ? 'Заменить' : 'Принять замену'}</button>`
+                : tripPageEdit(2, issue.tab, 'Другие варианты', true)}
+            </div>
+          </div>
+        </div>`;
+      }
+
+      const flightChoiceField = {out:'outFlightId', ret:'retFlightId'};
+      const improvedRoom = 'Улучшенный номер';
+
+      function pendingBookingPlan() {
+        const issue = pendingBookingIssue();
+        return issue?.steps ? issue : null;
+      }
+
+      function bookingPlanTitle(plan) {
+        if (plan.dateShift) return 'Нужна замена обратного рейса';
+        return plan.steps.length > 1 ? 'Нужны замены бронирований'
+          : plan.steps[0] === 'room' ? 'Нужна замена номера' : 'Нужна замена отеля';
+      }
+
+      function planHotelWarning(plan) {
+        return plan?.steps[0] === 'room' ? 'Выбранный номер больше недоступен'
+          : plan?.steps.includes('hotel') ? 'Больше нет свободных номеров' : '';
+      }
+
+      function roomName(hotel, override) {
+        return override || hotel.roomType || (hotel.id === 'alt' ? 'Студия' : 'Стандартный номер');
+      }
+
+      function replacementDates(plan) {
+        return plan.dates || [plan.originalTrip.startDay, plan.originalTrip.endDay + 1];
+      }
+
+      function replacementCandidate(plan, step) {
+        const choice = plan.choices?.[step];
+        if (flightChoiceField[step]) {
+          const flights = step === 'out' ? OUTBOUND_FLIGHT_BY_ID : RETURN_FLIGHT_BY_ID;
+          if (plan.dateShift) {
+            const scheduled = OFFICE_FLIGHTS[state.dest]?.ret || RETURN_FLIGHTS;
+            return flights.get(choice) || scheduled.find(flight => flight.depart === '20:35' &&
+              (replacementDates(plan)[1] !== plan.originalTrip.endDay || flight.id !== plan.originalTrip.retFlightId))
+              || bookingReplacementOptions(step)[0];
+          }
+          if (choice) return flights.get(choice);
+          if (plan.noMatch) return null;
+          const meeting = getMeeting().minutes;
+          const withMeeting = step === 'out' && getDestObj().office && meeting !== null;
+          return bookingReplacementOptions(step).find(flight => !withMeeting || getArrival(flight) <= meeting);
+        }
+        if (step === 'hotel' || choice) {
+          const hotels = getAvailableHotels().filter(hotel => hotel.id !== plan.originalTrip.hotelId);
+          return getHotelById(state.dest, choice) || hotels.find(hotel => !hotelNeedsApproval(hotel)) || hotels[0];
+        }
+        return null;
+      }
+
+      function renderBookingPlan(plan, mixed, datesChanged) {
+        const multiple = plan.steps.length > 1;
+        const step = plan.steps[0];
+        const candidate = multiple ? null : replacementCandidate(plan, step);
+        const chosen = multiple ? plan.steps.some(item => plan.choices?.[item]) : Boolean(plan.choices?.[step]);
+        const chosenDay = plan.dateShift ? replacementDates(plan)[1] : null;
+        const dateMessage = plan.dateShift && (chosen ? `Вы выбрали обратный рейс на ${tripDayText(chosenDay)}.`
+          : plan.dates ? `Подобрал обратный рейс на ${tripDayText(chosenDay)}.`
+          : `На ${tripDayText(plan.originalTrip.endDay)} подходящих рейсов нет, но можно вернуться на день позже.`);
+        const commute = candidate?.commuteFull?.match(/\d+/)?.[0];
+        const hotelMessage = commute && getDestObj().office
+          ? `В отеле нет мест, но нашёл другой в ${commute}\u00a0${new Intl.PluralRules('ru').select(Number(commute)) === 'one' ? 'минуте' : 'минутах'} от офиса.`
+          : 'Нет свободных номеров. Подобрал другой отель.';
+        const flightsLabel = plan.steps.filter(item => flightChoiceField[item]).length > 1 ? 'новые рейсы' : 'новый рейс';
+        const message = mixed && datesChanged ? 'Обновил даты. Можно отправить всё или только ваши изменения.'
+          : mixed ? 'Отправьте всё или пока отложите замену.'
+          : plan.dateShift ? dateMessage : multiple ? `Когда примете замены, забронируем ${flightsLabel} и отель.`
+          : chosen ? 'Вы сами выбрали замену отеля.' : candidate ? hotelMessage
+            : 'Ваш номер недоступен. В том же отеле есть номер получше.';
+        const label = plan.dateShift ? (chosen ? 'Заменить' : 'Принять замену')
+          : multiple ? (chosen ? 'Подтвердить замены' : 'Принять все замены') : candidate ? 'Заменить отель' : 'Заменить номер';
+        const canAccept = plan.steps.every(item => item === 'room' || replacementCandidate(plan, item));
+        return `<div class="trip-continuation is-inline booking-replacement booking-plan${multiple ? ' is-multiple' : ''}"
+          data-avatar-mood="neutral" data-assistant-key="booking-plan-${plan.steps.join('-')}-${chosenDay ?? ''}-${chosen}-${mixed}-${datesChanged}">
+          <span class="trip-avatar" aria-hidden="true"></span>
+          <div class="trip-assistant">
+            <p class="trip-assistant-message" role="status">${assistantText(message)}</p>
+            <div class="assistant-trip-options">
+              ${mixed ? '<button type="button" class="btn-secondary" data-action="submit-only-personal">Отправить только мои изменения</button>'
+                : !multiple && chosen ? restoreSuggestedReplacement
+                : plan.dateShift ? '<button type="button" class="btn-secondary" data-action="edit-trip-booking" data-step="2" data-tab="ret">Другие варианты</button>' : ''}
+              <button type="button" class="btn-primary" data-action="booking-plan-accept" ${canAccept ? '' : 'disabled'}>${mixed ? 'Отправить всё' : label}</button>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      function acceptBookingPlan(plan, button, event) {
+        if (pendingPersonalApproval()) return;
+        const candidates = plan.steps.map(step => [step, replacementCandidate(plan, step)]);
+        if (candidates.some(([step, candidate]) => !candidate && step !== 'room')) return;
+        const draft = tripPageDraft();
+        const needsReason = replacementHotelOverrun(candidates) || draft.hotelOverrun;
+        if (!validateTripChangeReason(needsReason)) return;
+        if (plan.dateShift) {
+          [state.startDay, state.endDay] = replacementDates(plan);
+        }
+        for (const [step, candidate] of candidates) {
+          if (flightChoiceField[step]) state[flightChoiceField[step]] = candidate.id;
+          else if (candidate) {
+            state.hotelId = candidate.id;
+            state.roomOverride = null;
+          } else {
+            state.roomOverride = improvedRoom;
+          }
+        }
+        submitBookingReplacement(snapshot(), button, event, needsReason, draft.count > 0);
+      }
+
+      function replacementHotelOverrun(candidates) {
+        return candidates.some(([step, candidate]) => !flightChoiceField[step] && hotelNeedsApproval(candidate));
+      }
+
+      function renderBookingComparison(key, label, previous, proposed, chosenLabel = '', {personal = false, restoreStep = ''} = {}) {
+        return `<div class="booking-comparison" data-booking-comparison="${key}"${personal ? ' data-personal' : ''}${proposed ? '' : ' data-no-proposal'}>
+          <div class="booking-previous">
+            <button type="button" class="booking-previous-toggle" aria-expanded="true" aria-controls="booking-previous-${key}">
+              ${icon(personal ? 'booking-previous-clock' : 'booking-unavailable',20)}<span>${esc(label)}</span>${ICON.chevron}
+            </button>
+            <div class="booking-previous-detail" id="booking-previous-${key}">
+              <div class="booking-previous-clip"><div class="booking-previous-body">${previous}</div></div>
+            </div>
+          </div>
+          ${proposed ? `<div class="booking-proposed${chosenLabel ? ' is-chosen' : ''}">
+            <div class="booking-proposed-label">${chosenLabel
+              ? `<span class="booking-chosen-icon" aria-hidden="true"></span>${chosenLabel}`
+              : `${icon('booking-suggested',20)} Подобрали вам замену`}
+              ${restoreStep ? `<button type="button" class="booking-restore-suggestion" data-action="restore-booking-suggestion"
+                data-replacement-step="${restoreStep}" aria-label="Вернуть предложенный вариант">
+                Вернуть <img src="./assets/booking-restore.svg" alt="" width="20" height="20">
+                <span class="booking-restore-tooltip" aria-hidden="true">Вернуть предложенный вариант</span>
+              </button>` : ''}
+            </div>
+            ${proposed}
+          </div>` : ''}
+        </div>`;
+      }
+
+      function renderReplacementHotel(hotel, previous = false, override = null, dates = previous ? null : state) {
+        return `<div class="booking-hotel-option">
+          <img src="./assets/${esc(hotel.photo)}" alt="">
+          <div class="booking-hotel-info">
+            <div class="booking-hotel-details">
+              <strong>${esc(hotelName(hotel))}</strong>
+              ${!previous && hotel.address ? `<span class="trip-stay-meta"><span class="trip-stay-pin" aria-hidden="true"></span><span>${formatHotelAddress(`${state.dest}, ${hotel.address}`)}</span></span>` : ''}
+              ${getDestObj().office ? `<span class="trip-stay-meta trip-stay-commute">${icon(hotel.commuteMode === 'transport' ? 'transport' : 'walk')} <span>${esc(hotel.commuteFull.replace(/^≈/, ''))}</span></span>` : ''}
+              <span class="booking-hotel-room">${esc(roomName(hotel, override))}</span>
+            </div>
+            ${dates ? `<div class="review-stay-dates">
+              <div><strong>${tripDayText(dates.startDay)}</strong><span>Заезд с ${hotel.checkIn || '14:00'}</span></div>
+              <div><strong>${tripDayText(dates.endDay)}</strong><span>Выезд до ${hotel.checkOut || '12:00'}</span></div>
+            </div>` : ''}
+          </div>
+        </div>`;
+      }
+
+      function renderReviewBookings(changes = [], before = null, tripPage = false, issue = null) {
         const out = getOutFlight();
         const back = getRetFlight();
         const hotel = getHotel();
+        const plan = tripPage ? pendingBookingPlan() : null;
         const date = day => `${tripDayText(day)}, ${['вс','пн','вт','ср','чт','пт','сб'][tripDate(day).getUTCDay()]}`;
+        const stayDates = plan?.dateShift && plan.dates
+          ? {startDay:plan.dates[0], endDay:plan.dates[1]} : state;
+        const restore = (field, label = 'Вернуть этот вариант') => `<button type="button" class="booking-return-option" data-action="restore-review-option"
+          data-field="${field}">${label}</button>`;
+        const compare = (key, label, old, current, field = key) => renderBookingComparison(key, label,
+          old + restore(field), current, 'Текущий выбор', {personal:true});
         const flight = (item, from, to, day, glyph) => {
           const outbound = glyph === 'review-out';
-          const field = outbound ? 'Рейс туда' : 'Рейс обратно';
           const key = outbound ? 'flight-out' : 'flight-ret';
-          const oldId = before?.[outbound ? 'outFlightId' : 'retFlightId'];
-          const oldFlight = (outbound ? OUTBOUND_FLIGHT_BY_ID : RETURN_FLIGHT_BY_ID).get(oldId);
-          const change = changes.find(([name]) => name === field);
-          const previous = oldId && oldId !== item.id
-            ? renderFlightPreview(oldFlight, outbound, before) || renderPreviousText(change?.[1])
-            : change ? renderPreviousText(change[1]) : '';
-          const oldDay = before?.[outbound ? 'startDay' : 'endDay'];
-          const flightDate = `<span>${date(day)}</span>`;
-          const displayedDate = markReviewChange(flightDate, oldDay && oldDay !== day ? renderPreviousText(date(oldDay)) : '', key + '-date');
+          const tab = outbound ? 'out' : 'ret';
+          const unavailable = issue?.tab === tab || plan?.steps.includes(tab);
+          const candidate = unavailable && replacementCandidate(issue || plan, tab);
+          const original = unavailable && (outbound ? OUTBOUND_FLIGHT_BY_ID : RETURN_FLIGHT_BY_ID)
+            .get((issue || plan).originalTrip[flightChoiceField[tab]]);
+          const oldId = before?.[flightChoiceField[tab]];
+          const oldFlight = (outbound ? OUTBOUND_FLIGHT_BY_ID : RETURN_FLIGHT_BY_ID).get(oldId) || item;
+          const flightChanged = oldId && oldId !== item.id;
+          const dateShift = !outbound && plan?.dateShift;
+          const proposedDay = dateShift ? replacementDates(plan)[1] : day;
+          const unavailableDay = dateShift ? plan.originalTrip.endDay : day;
+          const canRestoreSuggestion = changes.length && (issue || plan?.steps.length === 1)
+            && (issue || plan)?.choices?.[tab] && (!issue || replacementCandidate({...issue, choices:null}, tab));
+          const chosenReplacement = candidate && (issue || plan).choices?.[tab] === candidate.id;
           const route = renderReviewFlightRoute(item, from, to, glyph, day);
+          const withDate = (day, content) => `<div class="booking-option-date">${date(day)}</div>${content}`;
           return `<div class="review-flight">
-            <div class="review-flight-head">${displayedDate}${tripPage
-              ? tripPageEdit(2, outbound ? 'out' : 'ret', 'Изменить рейс')
-              : `<button type="button" class="text-action" data-action="edit-review-flight" data-tab="${outbound ? 'out' : 'ret'}">Изменить рейс</button>`}</div>
-            ${markReviewChange(route,previous,key,'route')}
+            <div class="review-flight-head"><span>${dateShift ? 'Обратный рейс' : date(day)}</span>${tripPage
+              ? tripPageEdit(2, tab, unavailable ? 'Выбрать другой вариант' : 'Изменить рейс')
+              : `<button type="button" class="text-action" data-action="edit-review-flight" data-tab="${tab}">Изменить рейс</button>`}</div>
+            ${original ? renderBookingComparison(tab, dateShift ? tripDayText(unavailableDay) + ' · Рейс больше недоступен' : 'Рейс больше недоступен',
+              renderReviewFlightRoute(original, from, to, glyph, unavailableDay) + (canRestoreSuggestion ? restoreSuggestedReplacement : ''),
+              !candidate ? '' : dateShift ? withDate(proposedDay, renderReviewFlightRoute(candidate, from, to, glyph, proposedDay))
+                : renderReviewFlightRoute(candidate, from, to, glyph, day),
+              chosenReplacement ? 'Вы выбрали другую замену' : '',
+              {restoreStep: chosenReplacement && plan?.steps.length > 1 ? tab : ''})
+              : flightChanged ? compare(key, 'Ранее выбранный рейс', renderReviewFlightRoute(oldFlight, from, to, glyph, day), route, key) : route}
           </div>`;
         };
-        const hotelChange = changes.find(([name]) => name === 'Проживание');
         const oldHotel = before && getHotelById(before.dest, before.hotelId);
-        const hotelChanged = hotelChange || (before && (before.hotelId ?? null) !== (hotel?.id ?? null));
-        const previousHotel = hotelChanged
-          ? renderHotelPreview(oldHotel, before?.hotel || hotelChange?.[1], before ? before.endDay - before.startDay : 0)
-            || renderPreviousText(hotelChange?.[1])
-          : '';
+        const hotelChanged = before && (before.hotelId ?? null) !== (hotel?.id ?? null);
+        const stayText = '<p class="review-stay-empty-copy">Вы решили жить на улице в этой поездке</p>';
+        const hotelAdded = hotelChanged && !oldHotel && hotel;
+        const personalHotel = hotelAdded
+          ? `<div class="booking-comparison booking-stay-added">
+              <div class="booking-proposed is-chosen">
+                <span class="booking-proposed-label"><span class="booking-added-icon" aria-hidden="true"></span>Добавлено проживание</span>
+                ${renderReplacementHotel(hotel, false, state.roomOverride, stayDates)}
+                ${changes.some(([field]) => field !== 'Проживание') || issue || plan ? restore('hotel', 'Отменить добавление') : ''}
+              </div>
+            </div>`
+          : hotelChanged && oldHotel ? compare('stay-change', 'Ранее выбранное проживание',
+            renderReplacementHotel(oldHotel, true, before.roomOverride),
+            hotel ? renderReplacementHotel(hotel, false, state.roomOverride, stayDates) : stayText, 'hotel') : '';
+        const hotelStep = plan?.steps.find(step => step === 'hotel' || step === 'room');
+        const proposedHotel = hotelStep && replacementCandidate(plan, hotelStep);
+        const originalStay = hotelStep && getHotelById(plan.originalTrip.dest, plan.originalTrip.hotelId);
+        const hotelComparison = originalStay && proposedHotel && renderBookingComparison('hotel',
+          hotelStep === 'room' ? 'Прежний номер недоступен' : 'Свободных номеров больше нет',
+          renderReplacementHotel(originalStay, true, plan.originalTrip.roomOverride)
+            + (changes.length && plan.steps.length === 1 && plan.choices?.[hotelStep] ? restoreSuggestedReplacement : ''),
+          renderReplacementHotel(proposedHotel),
+          plan.choices?.[hotelStep] === proposedHotel.id ? 'Вы заменили отель' : '',
+          {restoreStep: plan.steps.length > 1 && plan.choices?.[hotelStep] === proposedHotel.id ? hotelStep : ''});
+        const roomComparison = originalStay && hotelStep === 'room' && !proposedHotel && renderBookingComparison('room',
+          'Номер недоступен', esc(roomName(originalStay, plan.originalTrip.roomOverride)), esc(improvedRoom));
         const edit = step => !tripPage ? `<button class="text-action" data-action="go-step" data-step="${step}">Изменить</button>` : '';
         return `<div class="review-booking-stack">
           <section class="review-booking" aria-labelledby="review-itinerary-title">
             <div class="review-booking-card">
               <header><h2 id="review-itinerary-title">Билеты</h2></header>
-              ${contextualChange(changes, 'Маршрут')}${before ? '' : contextualChange(changes, 'Даты')}
+              ${contextualChange(changes, 'Маршрут')}
               ${contextualChange(changes, 'Цель поездки')}
               ${contextualChange(changes, 'Время встречи', value => MEETING_OPTIONS.find(option => option.id === value)?.label || value)}
-              ${flight(out, state.origin, state.dest, state.startDay, 'review-out')}
+              ${flight(out, state.origin, state.dest, stayDates.startDay, 'review-out')}
               ${flight(back, state.dest, state.origin, state.endDay, 'review-back')}
             </div>
-
           </section>
           <section class="review-booking" aria-labelledby="review-stay-title">
             <div class="review-booking-card">
-              <header><h2 id="review-stay-title">Проживание</h2>${hotel ? (tripPage ? tripPageEdit(3, '', 'Изменить') : edit(3)) : ''}</header>
-              ${!hotel ? `<div class="review-stay-empty">
-                ${icon('review-hotel',24)}
-                ${markReviewChange('<p class="review-stay-empty-copy">Вы решили жить на улице в этой поездке</p>',previousHotel,'hotel','value',true)}
+              <header><h2 id="review-stay-title">Проживание</h2>${hotel || personalHotel ? (tripPage ? tripPageEdit(3, '', hotelStep ? 'Выбрать другой вариант' : 'Изменить') : edit(3)) : ''}</header>
+              ${hotelComparison || personalHotel || (!hotel ? `<div class="review-stay-empty">
+                ${icon('skip-stay',24)}
+                ${stayText}
                 ${tripPage ? tripPageEdit(3, '', 'Всё-таки не на улице', true) : '<button type="button" class="btn-secondary" data-action="go-step" data-step="3">Всё-таки не на улице</button>'}
-              </div>` : `<div class="review-stay">
+              </div>` : `<div class="review-stay${roomComparison ? ' has-room-comparison' : ''}">
                 <img src="./assets/${esc(hotel.photo)}" alt="">
                 <div class="review-stay-information">
-                  <div>${markReviewChange(`<strong>${esc(hotelName(hotel))}</strong>`,previousHotel,'hotel','value',true)}
+                  <div><strong>${esc(hotelName(hotel))}</strong>
                     ${hotel.address ? `<span class="trip-stay-meta"><span class="trip-stay-pin" aria-hidden="true"></span><span>${formatHotelAddress(`${state.dest}, ${hotel.address}`)}</span></span>` : ''}
                     ${getDestObj().office ? `<span class="trip-stay-meta trip-stay-commute">${icon(hotel.commuteMode === 'transport' ? 'transport' : 'walk')} <span>${esc(hotel.commuteFull.replace(/^≈/, ''))}</span></span>` : ''}
-                    <span class="trip-stay-room">${esc(hotel.roomType || (hotel.id === 'alt' ? 'Студия' : 'Стандартный номер'))}</span>
+                    ${roomComparison || `<span class="trip-stay-room">${esc(roomName(hotel, state.roomOverride))}</span>`}
                   </div>
                   <div class="review-stay-dates">
-                    <div>${markReviewChange(`<strong>${tripDayText(state.startDay)}</strong>`,before && before.startDay !== state.startDay ? renderPreviousText(tripDayText(before.startDay)) : '', 'hotel-check-in', 'value', true)}<span>Заезд с ${hotel.checkIn || '14:00'}</span></div>
-                    <div>${markReviewChange(`<strong>${tripDayText(state.endDay)}</strong>`,before && before.endDay !== state.endDay ? renderPreviousText(tripDayText(before.endDay)) : '', 'hotel-check-out', 'value', true)}<span>Выезд до ${hotel.checkOut || '12:00'}</span></div>
+                    <div><strong>${tripDayText(stayDates.startDay)}</strong><span>Заезд с ${hotel.checkIn || '14:00'}</span></div>
+                    <div><strong>${tripDayText(stayDates.endDay)}</strong><span>Выезд до ${hotel.checkOut || '12:00'}</span></div>
                   </div>
                 </div>
-              </div>`}
+              </div>`)}
               ${contextualChange(changes, 'Заезд в отель перед встречей')}
             </div>
-
           </section>
         </div>`;
       }
 
       function needsOverrunExplanation(trip, exchange) {
-        return trip.overrun.hasOver && !exchange && !(editingTrip && approvedTrip?.trip.overrun?.hasOver);
+        if (exchange) return false;
+        if (!editingTrip) return trip.overrun.hasOver;
+        return changedHotelOverrun(approvedTrip.trip, trip);
+      }
+
+      function renderReasonChips(options, currentReason) {
+        return `<div class="review-justification-options" id="reason-chips">
+          ${options.map(reason => `<button type="button" class="overrun-chip${currentReason === reason ? ' active' : ''}"
+            data-action="pick-reason" data-reason="${esc(reason)}" aria-pressed="${currentReason === reason}">${esc(reason)}</button>`).join('')}
+        </div>`;
       }
 
       function renderReview() {
-        const {flightOver, hotelOver} = getOverrunInfo();
-        const label = flightOver && hotelOver ? 'поездку' : flightOver ? 'билеты' : 'проживание';
-        const next = flightOver && hotelOver ? 'другие билеты или отель' : flightOver ? 'другие билеты' : 'другой отель';
-        const options = hotelOver ? REASON_CHIPS : ['Подходит время рейса', 'Нет подходящих рейсов'];
         const trip = snapshot();
         const exchange = getDirectExchange(trip);
         const changes = editingTrip ? tripChanges(approvedTrip.trip, trip) : [];
@@ -1663,14 +2182,11 @@
           ${showReason ? `<div class="review-justification-stack">
             <section class="review-justification" aria-labelledby="review-reason-title">
               <h2 id="review-reason-title">Дополнительное согласование</h2>
-              <p>Расходы на ${label} требуют дополнительного согласования. Объясните свой выбор.</p>
+              <p>Расходы на проживание требуют дополнительного согласования. Объясните свой выбор.</p>
               <textarea id="reason-textarea" class="reason-area" rows="3" aria-label="Причина превышения лимита"
                 aria-invalid="${state.reasonError}" placeholder="Причина превышения лимита">${esc(state.reason)}</textarea>
-              <div class="review-justification-options" id="reason-chips">
-                ${options.map(reason => `<button type="button" class="overrun-chip ${state.reason === reason ? 'active' : ''}"
-                  data-action="pick-reason" data-reason="${esc(reason)}" aria-pressed="${state.reason === reason}">${esc(reason)}</button>`).join('')}
-              </div>
-              <p class="review-agreement-note">Руководитель рассмотрит поездку и превышение лимита в одной заявке. Если дополнительные расходы не одобрят, предложим выбрать ${next}.</p>
+              ${renderReasonChips(REASON_CHIPS, state.reason)}
+              <p class="review-agreement-note">Руководитель рассмотрит поездку и превышение лимита в одной заявке. Если дополнительные расходы не одобрят, предложим выбрать другой отель.</p>
             </section>
             ${assistantSlot}
           </div>` : `<footer class="review-footer"><div class="review-total-group">
@@ -1688,19 +2204,22 @@
         const needsReason = needsOverrunExplanation(trip, exchange) && (!state.reason.trim() || reviewReasonPending);
         const changed = !editingTrip || tripChanges(approvedTrip.trip, trip).length > 0;
         const unchangedAction = `<button type="button" class="btn-primary" data-action="cancel-trip-edit">${visitedEditSections ? 'Вернуться к командировке' : 'Назад'}</button>`;
-        const message = needsReason ? 'Напишите короткое пояснение, почему выбрали вариант выше лимита.'
+        const datesChanged = hasPersonalDateChange(editingTrip ? approvedTrip?.trip : null);
+        const message = needsReason ? 'Объясните, почему выбрали отель выше лимита.'
+          : datesChanged ? dateChangeMessage(trip.hotelId)
           : exchange ? 'Можно заменить без повторного согласования.'
           : changed ? (editingTrip ? 'Правки готовы к повторному согласованию.' : 'Всё готово к согласованию!') : 'В заявке пока нет изменений.';
         const action = !needsReason && changed ? `<button type="button" class="btn-primary" data-action="submit-trip">
           ${exchange ? exchange.label : editingTrip ? 'На повторное согласование' : 'Отправить на согласование'}
         </button>` : !changed && !needsReason ? unchangedAction : '';
-        const canCancel = editingTrip && changed && !needsReason;
-        const cancelAction = '<button type="button" class="flight-choose review-cancel-edit" data-action="cancel-trip-edit">Отменить правки</button>';
+        const canCancel = datesChanged || (editingTrip && changed && !needsReason);
+        const cancelAction = datesChanged ? renderDateUndo()
+          : '<button type="button" class="flight-choose review-cancel-edit" data-action="cancel-trip-edit">Отменить правки</button>';
         const reviewActions = exchange ? action + cancelAction : cancelAction + action;
-        return `<div class="trip-continuation is-inline${canCancel ? ' has-review-actions' : ''}" data-avatar-mood="${needsReason ? 'curious' : changed ? 'happy' : 'neutral'}" data-assistant-key="review-${needsReason ? 'reason' : exchange ? 'exchange' : changed ? 'total' : 'unchanged'}">
+        return `<div class="trip-continuation is-inline${canCancel ? ' has-review-actions' : ''}" data-avatar-mood="${needsReason ? 'curious' : changed ? 'happy' : 'neutral'}" data-assistant-key="review-${needsReason ? 'reason' : exchange ? 'exchange' : changed ? 'total' : 'unchanged'}${datesChanged ? '-dates' : ''}">
           <span class="trip-avatar" aria-hidden="true"></span>
           <div class="trip-assistant">
-            <p class="trip-assistant-message" role="status">${message}</p>
+            <p class="trip-assistant-message" role="status">${assistantText(message)}</p>
             ${canCancel ? `<div class="review-assistant-actions">${reviewActions}</div>` : action}
           </div>
         </div>`;
@@ -1736,9 +2255,7 @@
       const HELP = {
   "limits": [
     "Ориентиры по лимитам",
-    "Если билет или отель превышает лимит, можно объяснить выбор при согласовании.",
-    "Авиабилеты по России",
-    "Лимит проверяется отдельно для каждого направления.",
+    "Если отель превышает лимит, можно объяснить выбор при согласовании.",
     "Отели в Казани и регионах",
     "Лимит зависит от города и числа ночей.",
     "Отели в Москве и Петербурге",
@@ -1772,7 +2289,7 @@
     "Отель",
     "Выбирайте по времени в пути до офиса. Ориентир по цене виден при подборе.",
     "Перенос или отмена",
-    "Заявку можно отозвать. Для обмена купленных билетов обратитесь в поддержку."
+    "Рейс, отель или даты можно изменить на странице поездки. Если изменения требуют согласования, отправьте их руководителю повторно."
   ],
   "overrun": [
     "Если поездка дороже лимита",
@@ -1853,15 +2370,18 @@
                   ${renderHotelFeatures(selected)}
                 </div>
               </div>` : ''}
+              ${!inPicker ? `<button type="button" class="hotel-skip-row" data-action="skip-hotel">
+                ${icon('skip-stay',24)}<span>Отель не нужен</span>${ICON.chevron}
+              </button>` : ''}
               <div class="hotel-filters" aria-label="Фильтры отелей">${hotelFilters.filter(([id]) => id !== 'near' || getDestObj().office).map(([id,label]) =>
                 `<button type="button" class="chip ${state.hotelFilter === id ? 'active' : ''}" data-action="hotel-filter" data-id="${id}" aria-pressed="${state.hotelFilter === id}">${label}</button>`).join('')}</div>
             </div>
             <section class="hotel-list" aria-label="Отели в ${esc(getDestObj().locative)}">
-              ${shown.length ? renderApprovalOptions({standard, extra,
-                open: state.extraHotels,
-                action: 'extra-hotels', id: 'hotel-extra-options', title: 'Нет отелей в лимите', renderCard: renderHotelCard}) : '<p class="hotel-empty">По этому фильтру отелей нет</p>'}
+              ${shown.length ? standard.map(renderHotelCard).join('') + renderHotelApprovalOptions({
+                hasStandard: standard.length > 0, extra, open: state.extraHotels
+              }) : '<p class="hotel-empty">По этому фильтру отелей нет</p>'}
             </section>
-            <div class="hotel-skip-footer"><button type="button" class="btn-secondary hotel-skip" data-action="skip-hotel">Отель не нужен</button></div>
+            ${selected && !pendingBookingPlan() ? '<div class="hotel-skip-footer"><button type="button" class="btn-secondary hotel-skip" data-action="skip-hotel">Отель не нужен</button></div>' : ''}
           </div>
             ${hasMap ? `<section class="map-shell" aria-label="Карта отелей">
               <div class="hotel-map-panel" id="hotel-map-panel">
@@ -1883,18 +2403,29 @@
       function updateHotelMapFrame(shell) {
         if (shell.closest('.booking-picker-dialog')) return;
         const rect = shell.getBoundingClientRect();
-        const hotelList = shell.parentElement.querySelector('.hotel-list');
-        const listTop = matchMedia('(min-width:741px)').matches ? hotelList?.getBoundingClientRect().top : rect.top;
-        const mapTop = Math.max(rect.top, listTop ?? rect.top);
+        const mapTop = rect.top;
         const normalTop = Math.min(mapTop + scrollY, window.innerHeight - 224);
         const workspace = shell.closest('.selection-workspace');
         const dockTop = Number(workspace.dataset.controlsTop) || 24;
-        const top = Math.max(24, Math.min(normalTop, Math.max(mapTop, Math.min(dockTop, window.innerHeight - 224))));
+        const baseline = Math.max(24, Math.min(normalTop, Math.max(mapTop, Math.min(dockTop, window.innerHeight - 224))));
+        const compact = Number(workspace.style.getPropertyValue('--compact-progress'));
+        const desktop = matchMedia('(min-width:741px)').matches;
+        const top = desktop ? Math.round(baseline + (24 - baseline) * compact) : baseline;
+        if (desktop && compact && !shell.closest('.map-collapsed')) {
+          const toggle = shell.querySelector('.hotel-map-toggle');
+          const header = workspace.querySelector('.ticket-heading').getBoundingClientRect();
+          const besideHeader = rect.right - 24 - toggle.offsetWidth >= header.right + 12;
+          const targetTop = besideHeader ? header.top + (header.height - toggle.offsetHeight) / 2 : header.bottom + 12;
+          const offset = Math.max(0, Math.round(24 + (targetTop - top - 24) * compact));
+          shell.style.setProperty('--map-toggle-top', offset + 'px');
+        } else {
+          shell.style.removeProperty('--map-toggle-top');
+        }
         const previousTop = parseFloat(shell.style.getPropertyValue('--map-top'));
         shell.style.setProperty('--map-top', top + 'px');
         shell.style.setProperty('--map-right-edge', rect.right + 'px');
         shell.style.setProperty('--map-width', rect.width + 'px');
-        if (hotelMap?.slot.closest('.map-shell') === shell && previousTop !== top && matchMedia('(min-width:741px)').matches) {
+        if (hotelMap?.slot.closest('.map-shell') === shell && previousTop !== top && desktop) {
           const {map} = hotelMap;
           map.invalidateSize({pan:false, debounceMoveend:true});
           if (Number.isFinite(previousTop)) map.panBy([0, top - previousTop], {animate:false});
@@ -1988,19 +2519,22 @@
       });
 
       async function attachHotelBasemap(map, slot) {
+        const message = document.createElement('p');
+        message.className = 'map-unavailable';
+        message.setAttribute('role', 'status');
+        message.textContent = 'Загружаем карту';
+        slot.append(message);
         try {
           const layer = await window.createHotelBasemap({labels:!state.hotelMapCollapsed});
           if (hotelMap?.map !== map) return;
           hotelMap.layer = layer;
+          layer.once('load', () => message.remove());
           layer.addTo(map);
           layer.setStreetLabels(!state.hotelMapCollapsed);
         } catch (error) {
           if (hotelMap?.map !== map) return;
           console.warn('Не удалось загрузить карту отелей', error);
-          const message = document.createElement('p');
-          message.className = 'map-unavailable';
-          message.textContent = 'Карта не загрузилась';
-          slot.append(message);
+          message.textContent = 'Карта не загрузилась. Выбрать отель можно в списке.';
         }
       }
 
@@ -2112,19 +2646,19 @@
       }
 
       function renderStepContinuation() {
-        const onFlights = state.step === 2;
-        const editingFlight = onFlights && state.reviewFlightEdit !== null;
-        const offerHotel = onFlights && !editingFlight;
-        const ready = onFlights ? getOutFlight() && getRetFlight()
-          && (!editingFlight || state.reviewFlightEdit === 'selected') : getHotel();
+        const revisiting = state.reviewReached;
+        const offerHotel = !revisiting;
+        const ready = state.step === 2 && getOutFlight() && getRetFlight();
         const action = offerHotel ? 'go-step-3' : 'go-step-5';
-        const label = editingFlight ? 'Вернуться к сводке' : offerHotel ? 'Перейти к отелям' : 'Перейти к сводке';
-        const key = onFlights ? [state.outFlightId, state.retFlightId].join(':') : state.hotelId;
+        const label = revisiting ? 'Вернуться к сводке' : 'Перейти к отелям';
+        const key = [state.outFlightId, state.retFlightId].join(':');
+        const message = revisiting ? 'Билеты выбраны. Можно вернуться к сводке.'
+          : 'Билеты выбраны. Можно подобрать отель.';
         return `
-          ${ready ? `<div class="trip-continuation${offerHotel ? ' has-hotel-skip' : ''}" data-avatar-mood="${onFlights ? 'neutral' : 'happy'}" data-assistant-key="${esc(action + ':' + (key || ''))}">
+          ${ready ? `<div class="trip-continuation${offerHotel ? ' has-hotel-skip' : ''}" data-avatar-mood="neutral" data-assistant-key="${esc(action + ':' + (revisiting ? 'review' : key))}">
             <span class="trip-avatar" aria-hidden="true"></span>
             <div class="trip-assistant">
-              <p class="trip-assistant-message" role="status">${editingFlight ? 'Рейс выбран. Можно вернуться к сводке' : onFlights ? 'Билеты выбраны. Можете их проверить и&nbsp;перейти к&nbsp;отелям' : 'Отель выбран. Можно проверить поездку.'}</p>
+              <p class="trip-assistant-message" role="status">${assistantText(message)}</p>
               ${offerHotel ? '<div class="assistant-trip-options"><button type="button" class="btn-secondary" data-action="skip-hotel">Отель не нужен</button>' : ''}
               <button type="button" class="btn-primary" data-action="${action}">
                 ${label}
@@ -2151,12 +2685,13 @@
       }
 
       function syncTripAvatar(app) {
-        const panel = app.querySelector('.trip-continuation');
+        const panel = app.querySelector('.booking-replacement') || app.querySelector('.trip-continuation');
         const target = state.step === 5 ? '.review-booking-stack'
           : state.step === 2 ? '.flight-route[data-active="true"] .flight-card.selected'
           : '.hotel-card.selected';
         const anchor = panel && (app.querySelector(target) || app.querySelector('.journey-step-shell'));
-        const click = anchor && selectionClick?.id === (anchor.dataset.hoverFlight || anchor.dataset.hotelId) ? selectionClick : null;
+        const revisiting = state.reviewReached && (state.step === 2 || state.step === 3);
+        const click = !revisiting && anchor && selectionClick?.id === (anchor.dataset.hoverFlight || anchor.dataset.hotelId) ? selectionClick : null;
         window.tripAssistant.sync(panel, anchor, click);
 
         syncApprovalAvatars(app);
@@ -2192,7 +2727,7 @@
       function renderHistoryHotel(trip, fallback) {
         const hotel = trip && getHotelById(trip.dest, trip.hotelId);
         if (!hotel) return esc(fallback || 'Без проживания');
-        const room = hotel.roomType || (hotel.id === 'alt' ? 'Студия' : 'Стандартный номер');
+        const room = roomName(hotel, trip.roomOverride);
         return `<div class="trip-history-hotel">
           <img src="./assets/${esc(hotel.photo)}" width="72" height="72" alt="">
           <div>
@@ -2217,18 +2752,35 @@
         });
         if (changes.has('Проживание')) {
           const {from,to} = changes.get('Проживание');
-          items.push({label:'Изменено проживание', glyph:'review-hotel',
-            from:renderHistoryHotel(previous, from), to:renderHistoryHotel(entry.trip, to)});
+          const added = !from && Boolean(entry.trip.hotelId);
+          items.push({label:added ? 'Проживание добавлено' : 'Изменено проживание', glyph:'review-hotel',
+            from:added ? '' : renderHistoryHotel(previous, from), to:renderHistoryHotel(entry.trip, to)});
         }
         if (changes.has('Даты')) {
           const {from,to} = changes.get('Даты');
           items.unshift({label:'Изменены даты поездки', glyph:'date', from:esc(from), to:esc(to)});
         }
-        return items.map(({label,glyph,from,to}) => `<details class="trip-history-change" data-change="${entry.sentAt}-${glyph}">
+        if (changes.has('Номер')) {
+          items.push({label:'Номер заменён', glyph:'review-hotel', from:renderHistoryHotel(previous), to:renderHistoryHotel(entry.trip)});
+        }
+        const issue = entry.bookingIssue;
+        if (issue?.steps) {
+          const warning = planHotelWarning(issue);
+          if (warning) items.push({label:warning, glyph:'budget-alert', warning:true, from:renderHistoryHotel(issue.originalTrip)});
+          const flights = issue.steps.filter(step => flightChoiceField[step]);
+          if (flights.length) items.push({label:flights.length > 1 ? 'Места на обоих рейсах не подтвердились' : 'Место на рейсе не подтвердилось',
+            glyph:'budget-alert', warning:true, from:flights.map(step => renderHistoryFlight(issue.originalTrip, step)).join('')});
+        } else if (issue) items.push({
+          label:issue.tab === 'out' ? 'Место на рейсе туда не подтвердилось' : 'Место на обратном рейсе не подтвердилось',
+          glyph:'budget-alert', warning:true,
+          from:renderHistoryFlight(issue.originalTrip, issue.tab),
+          to:''
+        });
+        return items.map(({label,glyph,from,to,warning}) => `<details class="trip-history-change${warning ? ' is-warning' : ''}" data-change="${entry.bookingIssue?.at ?? entry.sentAt}-${glyph}-${esc(label)}">
           <summary>${icon(glyph,20)}<span>${label}</span>${ICON.chevron}</summary>
           <div class="trip-history-comparison">
-            <div class="trip-history-old" role="group" aria-label="Старый вариант">${from}</div>
-            <div class="trip-history-new" role="group" aria-label="Новый вариант">${to}</div>
+            ${from ? `<div class="trip-history-old" role="group" aria-label="Старый вариант">${from}</div>` : ''}
+            ${to ? `<div class="trip-history-new" role="group" aria-label="Новый вариант">${to}</div>` : ''}
           </div>
         </details>`).join('');
       }
@@ -2245,35 +2797,53 @@
         };
         const timed = (person, at) => `${esc(person)} · ${historyClock.format(at)}`;
         const bookedAt = entry.bookedAt ?? entry.acceptedAt ?? entry.sentAt;
+        const reason = entry.changes.length && entry.trip.reason
+          ? `<p class="trip-history-reason">Пояснение: ${esc(entry.trip.reason)}</p>` : '';
         if (entry.directExchange) {
           return [row(bookedAt, 'status-paid', true, 'Замена оформлена без повторного согласования',
-            timed(entry.submittedBy, bookedAt))];
+            timed(entry.submittedBy, bookedAt), reason)];
         }
         const approved = entry.result === 'approved';
         const edited = entry.changes.length > 0;
         const created = row(entry.sentAt, 'status-created', true, edited ? 'Изменения внесены в заявку' : 'Заявка создана',
           timed(entry.submittedBy, entry.sentAt));
-        if (entry.result === 'withdrawn') {
+        const issue = entry.bookingIssue;
+        if (entry.result === 'withdrawn' && !issue) {
           const at = entry.withdrawnAt ?? entry.sentAt;
           return [created, row(at, 'status-awaiting', false, 'Заявка отозвана', timed(entry.submittedBy, at))];
         }
-        const approvalAt = approved ? entry.acceptedAt ?? entry.sentAt : entry.sentAt;
-        const approvalCaption = approved ? timed(entry.manager, approvalAt) :
+        const approvalDone = approved || Boolean(issue);
+        const initialIssue = entry.bookingIssueArchive?.[0]?.issue ?? issue;
+        const approvalAt = initialIssue?.at ?? (approved ? entry.acceptedAt ?? entry.sentAt : entry.sentAt);
+        const approvalCaption = approvalDone ? timed(entry.manager, approvalAt) :
           esc(entry.manager) + ' · ' + (entry.reviewAt > entry.sentAt ? 'В следующий рабочий день' : 'Занимает примерно 2 часа');
-        const {flightOver, hotelOver} = entry.trip.overrun;
+        const {flightOver, hotelOver} = (initialIssue?.originalTrip ?? entry.trip).overrun;
         const checks = [
           ...(edited ? ['Повторное согласование поездки'] : flightOver || hotelOver ? ['Согласование командировки'] : []),
           ...(flightOver ? ['Согласование превышения лимита на билеты'] : []),
           ...(hotelOver ? ['Согласование превышения лимита на проживание'] : [])
         ];
         const checkList = checks.length > 1
-          ? `<ul class="trip-status-checks${approved ? ' done' : ''}">${checks.map(text => `<li>${approved ? ICON.check : '<i aria-hidden="true"></i>'}${text}</li>`).join('')}</ul>`
+          ? `<ul class="trip-status-checks${approvalDone ? ' done' : ''}">${checks.map(text => `<li>${approvalDone ? ICON.check : '<i aria-hidden="true"></i>'}${text}</li>`).join('')}</ul>`
           : '';
-        return [
-          created,
-          row(approvalAt, approved ? 'status-approved' : 'status-awaiting', approved,
-            approved ? (edited ? 'Изменения согласованы' : 'Поездка согласована') : (edited ? 'Ожидаем повторное согласование' : 'Ожидаем согласование'),
-            approvalCaption, checkList),
+        const assessment = row(approvalAt, approvalDone ? 'status-approved' : 'status-awaiting', approvalDone,
+          approvalDone ? (edited ? 'Изменения согласованы' : 'Поездка согласована')
+            : (edited ? 'Ожидаем повторное согласование' : 'Ожидаем согласование'), approvalCaption, reason + checkList);
+        const rows = [created, assessment];
+        if (issue) {
+          if (entry.result === 'withdrawn') {
+            const at = entry.withdrawnAt ?? issue.at;
+            return [...rows, row(at, 'status-awaiting', false, 'Замена отозвана', timed(entry.submittedBy, at))];
+          }
+          if (!issue.replacedAt) return rows;
+          const at = approved ? entry.acceptedAt ?? issue.replacedAt : issue.replacedAt;
+          const combined = issue.additionalChanges?.length;
+          rows.push(row(at, approved ? 'status-approved' : 'status-awaiting', approved,
+            combined ? (approved ? 'Изменения согласованы' : 'Ожидаем повторное согласование')
+              : (approved ? 'Замена согласована' : 'Ожидаем согласование замены'), timed(entry.manager, at)));
+          if (!approved) return rows;
+        }
+        return [...rows,
           row(bookedAt, approved ? 'status-paid' : 'status-booking', approved,
             approved ? (edited ? 'Бронирования обновлены' : (entry.trip.hotelId ? 'Билеты и проживание оплачены' : 'Билеты оплачены')) : (edited ? 'Обновление бронирований' : 'Бронирование и оплата'),
             approved ? timed('Автоматически', bookedAt) : 'Автоматически после согласования')
@@ -2282,7 +2852,7 @@
 
       function tripPageEdit(step, tab, label, secondary = false) {
         const record = currentApproval;
-        if (!record || record.ownerId !== employee.id) return '';
+        if (!record || record.ownerId !== employee.id || pendingPersonalApproval(record)) return '';
         return `<button type="button" class="${secondary ? 'btn-secondary' : 'text-action'}" data-action="edit-trip-booking"
           data-step="${step}" data-tab="${tab}">${label}</button>`;
       }
@@ -2290,27 +2860,82 @@
       function renderStep4() {
         const record = currentApproval;
         const completed = record.result === 'approved';
-        const pending = record.changes.length ? 'Ожидаем повторное согласование' : 'Ожидаем согласование';
+        const issue = unresolvedBookingIssue();
+        const plan = pendingBookingPlan();
+        const personalReview = pendingPersonalApproval(record);
+        const pending = personalReview ? 'Ожидаем согласование ваших изменений' : plan ? bookingPlanTitle(plan) : pendingBookingIssue() ? 'Нужна замена рейса'
+          : record.bookingIssue?.additionalChanges?.length ? 'Ожидаем повторное согласование'
+          : record.bookingIssue?.replacedAt ? 'Ожидаем согласование замены'
+          : record.changes.length ? 'Ожидаем повторное согласование' : 'Ожидаем согласование';
         const status = completed ? (record.directExchange ? 'Бронирования обновлены'
           : record.trip.hotelId ? 'Билеты и проживание оплачены' : 'Билеты оплачены') : pending;
         const draft = tripPageDraft();
-        return `<section class="trip-page" aria-labelledby="trip-page-title">
+        const mixed = Boolean(draft.count && (plan || issue));
+        const datesChanged = hasPersonalDateChange(record.trip);
+        const assistant = personalReview ? '' : plan ? renderBookingPlan(plan, mixed, datesChanged) : issue ? renderBookingReplacement(issue, mixed, datesChanged)
+          : draft.count ? renderTripPageDraft(draft) : '';
+        const replacement = plan || issue;
+        const replacementSteps = plan?.steps || (issue ? [issue.tab] : []);
+        const hotelOverrun = draft.hotelOverrun || replacementHotelOverrun(replacementSteps.map(step => [step, replacementCandidate(replacement, step)]));
+        const reason = !personalReview && hotelOverrun ? renderTripChangeReason() : '';
+        const bookings = renderReviewBookings(draft.count ? draft.changes : [], draft.count ? record.trip : null, true, issue);
+        const flightChanged = replacementSteps.some(step => flightChoiceField[step])
+          || draft.changes.some(([field]) => ['Рейс туда','Рейс обратно','Даты'].includes(field));
+        const stayChanged = replacementSteps.some(step => !flightChoiceField[step])
+          || draft.changes.some(([field]) => field === 'Проживание' || (field === 'Даты' && state.hotelId));
+        const target = datesChanged || (flightChanged && stayChanged) ? 'center' : flightChanged ? 'itinerary' : 'stay';
+        return `<section class="trip-page${replacement ? ' has-replacement' : ''}"${!replacement && !draft.count ? ' data-bookings-unchanged' : ''} aria-labelledby="trip-page-title">
           <header class="trip-page-intro">
             ${renderTripTitle(state.goal || 'Командировка','trip-page-title',record.ownerId === employee.id)}
             <div class="trip-meta"><span>${icon('route')} ${esc(record.trip.origin)} – ${esc(record.trip.dest)}</span>
-              ${renderTripDates(record.ownerId === employee.id, [record.trip.startDay, record.trip.endDay])}</div>
+              ${renderTripDates(record.ownerId === employee.id && !plan?.dateShift && !personalReview,
+                [state.startDay, state.endDay], datesChanged)}</div>
+            ${mixed && datesChanged ? renderDateUndo() : ''}
             <nav class="trip-page-actions" aria-label="Командировка">
               <button type="button" class="trip-page-pill" data-action="trip-history" aria-haspopup="dialog">
-                ${icon(completed ? 'status-paid' : 'status-awaiting',24)}
+                ${icon(completed ? 'status-paid' : issue || plan ? 'booking-unavailable' : 'status-awaiting',24)}
                 <span aria-live="polite">${status}</span>${ICON.chevron}
               </button>
               ${approvedTrip ? `<button type="button" class="trip-page-pill" data-action="trip-documents" aria-haspopup="dialog">
                 <img class="ui-icon trip-documents-icon" src="./assets/trip-documents-icon.png" width="24" height="24" alt=""><span>Документики</span>${ICON.chevron}</button>` : ''}
             </nav>
           </header>
-          ${renderReviewBookings(draft.count ? draft.changes : [], draft.count ? record.trip : null, true)}
-          ${draft.count ? renderTripPageDraft(draft.count,draft.trip) : ''}
+          ${reason ? `<div class="trip-change-review review-finish with-reason">${bookings}${reason}</div>` : bookings}
+          ${assistant ? `<div class="trip-actions-placement" data-target="${target}"${datesChanged && !replacement ? ' data-date-draft' : ''}>${assistant}</div>` : ''}
         </section>`;
+      }
+
+      function bookingIssueHistoryEvents(entry) {
+        const issue = entry.bookingIssue;
+        const warning = renderApprovalChanges({...entry, changes:[]}, issue.originalTrip);
+        const failed = {at:issue.at, content:`<div class="trip-status-row">
+          <span class="trip-status-icon warning">${icon('budget-alert',24)}</span>
+          <span class="trip-status-text"><strong>${issue.steps ? 'Не удалось завершить бронирование' : 'Не удалось забронировать рейс'}</strong><span>Автоматически · ${historyClock.format(issue.at)}</span></span>
+        </div>`};
+        const replacement = issue.replacedAt && issue.tab ? [{at:issue.replacedAt, content:`<details class="trip-history-change">
+          <summary>${icon(issue.tab === 'out' ? 'review-out' : 'review-back',20)}<span>Выбран рейс на замену</span>${ICON.chevron}</summary>
+          <div class="trip-history-comparison">
+            <div class="trip-history-old" role="group" aria-label="Старый вариант">${renderHistoryFlight(issue.originalTrip, issue.tab)}</div>
+            <div class="trip-history-new" role="group" aria-label="Новый вариант">${renderHistoryFlight(entry.trip, issue.tab)}</div>
+          </div></details>`}] : [];
+        const additional = issue.additionalChanges?.length ? [{
+          at: issue.replacedAt,
+          content: renderApprovalChanges({...entry, sentAt:issue.replacedAt, bookingIssue:null, changes:issue.additionalChanges}, issue.replacementBase ?? issue.originalTrip)
+        }] : [];
+        const reason = issue.reason ? [{at:issue.replacedAt,
+          content: `<p class="trip-history-reason">Пояснение к замене: ${esc(issue.reason)}</p>`}] : [];
+        const personal = (issue.personalApprovals || []).flatMap(({at, trip, before, changes, reason, approvedAt}) => [
+          {at, content:`<div class="trip-status-row">
+            <span class="trip-status-icon done">${icon('status-created',24)}</span>
+            <span class="trip-status-text"><strong>Ваши изменения отправлены отдельно</strong><span>${esc(entry.submittedBy)} · ${historyClock.format(at)}</span></span>
+          </div>${renderApprovalChanges({...entry, trip, changes, sentAt:at, bookingIssue:null}, before)}
+          ${reason ? `<p class="trip-history-reason">Пояснение: ${esc(reason)}</p>` : ''}`},
+          ...(approvedAt ? [{at:approvedAt, content:`<div class="trip-status-row">
+            <span class="trip-status-icon done">${icon('status-approved',24)}</span>
+            <span class="trip-status-text"><strong>Ваши изменения согласованы</strong><span>${esc(entry.manager)} · ${historyClock.format(approvedAt)}</span></span>
+          </div>`}] : [])
+        ]);
+        return [failed, {at:issue.at, content:warning}, ...personal, ...replacement, ...additional, ...reason];
       }
 
       function tripHistoryContent() {
@@ -2319,10 +2944,26 @@
           .map(entry => [entry.sentAt,entry])).values()].sort((a,b) => a.sentAt - b.sentAt);
         let previousApprovedTrip;
         const events = entries.flatMap(entry => {
-          const content = renderApprovalChanges(entry, previousApprovedTrip);
+          const firstIssue = entry.bookingIssueArchive?.[0]?.issue ?? entry.bookingIssue;
+          const submittedTrip = firstIssue?.originalTrip ?? entry.trip;
+          // A hotel added in this follow-up is still awaiting booking.
+          const submittedChanges = entry.hotelReplacementFollowUp
+            ? entry.changes.filter(([field]) => field !== 'Проживание') : entry.changes;
+          const content = renderApprovalChanges({...entry, trip:submittedTrip, changes:submittedChanges, bookingIssue:null}, previousApprovedTrip);
+          const submitted = content ? [{at:entry.sentAt, content}] : [];
           if (entry.result === 'approved') previousApprovedTrip = entry.trip;
           const rows = approvalHistoryEvents(entry);
-          return content ? [{at:entry.sentAt, content}, ...rows] : rows;
+          if (entry.bookingIssue) {
+            const earlier = (entry.bookingIssueArchive || []).flatMap(({issue, trip, approvedAt}) => [
+              ...bookingIssueHistoryEvents({...entry, trip, bookingIssue:issue}),
+              {at:approvedAt, content:`<div class="trip-status-row">
+                <span class="trip-status-icon done">${icon('status-approved',24)}</span>
+                <span class="trip-status-text"><strong>Замена согласована</strong><span>${esc(entry.manager)} · ${historyClock.format(approvedAt)}</span></span>
+              </div>`}
+            ]);
+            return [rows[0], ...submitted, rows[1], ...earlier, ...bookingIssueHistoryEvents(entry), ...rows.slice(2)];
+          }
+          return [...submitted, ...rows];
         }).sort((a,b) => a.at - b.at);
         const groups = new Map();
         for (const {at,content} of events) {
@@ -2336,22 +2977,54 @@
           </section>`).join('')}</div>`;
       }
 
+      function refreshOpenTripHistory() {
+        const dialog = document.querySelector('#help-dialog[open]');
+        const history = dialog?.querySelector('.trip-page-history');
+        if (!history) return;
+        const openChanges = new Set([...history.querySelectorAll('.trip-history-change[open]')].map(item => item.dataset.change));
+        history.outerHTML = tripHistoryContent();
+        for (const item of dialog.querySelectorAll('.trip-history-change')) {
+          item.open = openChanges.has(item.dataset.change);
+        }
+        layoutTripDialog(dialog, true);
+      }
+
+      const vibeDocumentURL = './assets/' + encodeURIComponent('гта6 криминальная россия в 6к качестве ебануться.png');
+
       function tripDocumentsContent() {
         const trip = approvedTrip.trip;
         const groups = [
           ['Билеты', [['Маршрутная квитанция туда', 'review-out'], ['Маршрутная квитанция обратно', 'review-back']]],
           ...(trip.hotelId ? [['Проживание', [['Подтверждение бронирования отеля', 'step-stay-blue']]]] : []),
-          ['Для отчётности', [['Приказ о командировке', 'trip-report'], ['Документы об оплате', 'trip-report']]]
+          ['Для отчётности', [['Приказ о командировке', 'trip-report'], ['вайб вайб вайб вайб вайб', null, vibeDocumentURL]]]
         ];
         return `<div class="trip-document-groups">${groups.map(([group,items]) => `<section class="trip-document-group">
           <h3>${group}</h3>
-          <ul class="trip-document-list">${items.map(([name,glyph]) => `<li>
-            <span class="trip-document-glyph" style="--document-glyph:url('./assets/${glyph}.svg')" aria-hidden="true"></span>
+          <ul class="trip-document-list">${items.map(([name,glyph,url]) => `<li>
+            ${url ? '<img class="trip-vibe-logo" src="./assets/vibe-logo.png" alt="" width="28" height="24">'
+              : `<span class="trip-document-glyph" style="--document-glyph:url('./assets/${glyph}.svg')" aria-hidden="true"></span>`}
             <span class="trip-document-name"><strong>${name}</strong></span>
-            <button type="button" class="trip-document-download" aria-disabled="true" aria-label="Скачать ${name}"><span class="trip-download-icon" aria-hidden="true"></span></button>
+            ${url ? `<a class="trip-document-download" data-vibe-document href="${url}"
+              target="_blank" rel="noopener" aria-label="Открыть файл «${name}» в новой вкладке"><span class="trip-download-icon" aria-hidden="true"></span></a>`
+              : `<button type="button" class="trip-document-download" aria-disabled="true" aria-label="Скачать ${name}"><span class="trip-download-icon" aria-hidden="true"></span></button>`}
           </li>`).join('')}</ul>
         </section>`).join('')}</div>
         <button type="button" class="btn-secondary trip-download-all" aria-disabled="true"><span class="trip-download-icon" aria-hidden="true"></span>Скачать все документы</button>`;
+      }
+
+      function highlightVibeDocument(dialog, opening) {
+        const link = dialog.querySelector('[data-vibe-document]');
+        const observer = new IntersectionObserver(([entry]) => {
+          if (!dialog.open || entry.intersectionRatio < .8) return;
+          observer.disconnect();
+          link.classList.add('is-vibe-revealed');
+        }, {root:dialog, threshold:.8});
+        const observe = () => {
+          if (dialog.open && link.isConnected) observer.observe(link);
+        };
+        if (opening) opening.finished.then(observe, () => observer.disconnect());
+        else observe();
+        dialog.addEventListener('close', () => observer.disconnect(), {once:true});
       }
 
       function openTripPageDialog(type, trigger) {
@@ -2370,11 +3043,11 @@
           updateHistoryHeader = () => header.toggleAttribute('data-scrolled', dialog.scrollTop > 0);
           dialog.addEventListener('scroll', updateHistoryHeader, {passive:true});
         }
-        revealTripDialog(dialog, trigger);
+        const opening = revealTripDialog(dialog, trigger);
         if (history) {
           dialog.scrollTop = 0;
           updateHistoryHeader();
-        }
+        } else highlightVibeDocument(dialog, opening);
         dialog.addEventListener('close', () => {
           if (updateHistoryHeader) dialog.removeEventListener('scroll', updateHistoryHeader);
           document.querySelector(`.trip-page [data-action="${type}"]`)?.focus({preventScroll:true});
@@ -2483,11 +3156,19 @@
         if (step === 2) {
           const [from,to] = tab === 'out' ? [state.origin,state.dest] : [state.dest,state.origin];
           const selected = tab === 'out' ? getOutFlight() : getRetFlight();
-          const pinned = selected ? `<div class="flight-pinned-choice">
+          const unavailable = unresolvedBookingIssue()?.tab === tab || pendingBookingPlan()?.steps.includes(tab);
+          const pinned = selected && !unavailable ? `<div class="flight-pinned-choice">
             <span class="picker-choice-label">Выбранный рейс</span>
-            ${renderFlightCard(selected, tab, from, to, true, true, false, false)}
+            ${renderFlightCard(selected, tab, from, to, true, true, false)}
           </div>` : '';
-          content.innerHTML = `<div class="flight-module booking-flight-module">${pinned}
+          const plan = pendingBookingPlan();
+          const days = bookingPicker.day ? [...new Set([plan.originalTrip.endDay, plan.originalTrip.endDay + 1, replacementDates(plan)[1]])]
+            .sort((a,b) => a - b) : [];
+          const dateOptions = days.length ? `<div class="booking-picker-dates" role="group" aria-label="Дата обратного рейса">
+            ${days.map(day => `<button type="button" data-action="booking-picker-day" data-day="${day}"
+              aria-pressed="${day === bookingPicker.day}">${dayLabel(day)}</button>`).join('')}
+            </div>` : '';
+          content.innerHTML = `<div class="flight-module booking-flight-module">${dateOptions}${pinned}
             <div class="booking-flight-options">${renderFlightRoute(tab, from, to, false)}</div>
           </div>`;
           content.querySelector('.booking-flight-options').scrollTop = scroll;
@@ -2502,18 +3183,21 @@
       function openBookingPicker(trigger) {
         const step = Number(trigger.dataset.step);
         const tab = trigger.dataset.tab;
-        const dialog = openDialog(step === 2 ? (tab === 'out' ? 'Изменить рейс туда' : 'Изменить рейс обратно') : 'Изменить проживание',
-          '<div class="booking-picker-content selection-workspace"></div>', false);
+        const flightAction = unresolvedBookingIssue()?.tab === tab ? 'Заменить' : 'Изменить';
+        const title = step === 2 ? `${flightAction} рейс ${tab === 'out' ? 'туда' : 'обратно'}`
+          : getHotel() ? 'Изменить проживание' : 'Добавить проживание';
+        const dialog = openDialog(title, '<div class="booking-picker-content selection-workspace"></div>', false);
         const previous = {
-          flightTab:state.flightTab, showEarlierReturns:state.showEarlierReturns, extraFlights:state.extraFlights,
+          flightTab:state.flightTab, showEarlierReturns:state.showEarlierReturns,
           hotelFilter:state.hotelFilter, extraHotels:state.extraHotels, hotelMapCollapsed:state.hotelMapCollapsed, hotelInspectId:state.hotelInspectId
         };
-        const picker = {dialog, step, tab, choice:undefined};
+        const plan = step === 2 ? pendingBookingPlan() : null;
+        const datePlan = tab === 'ret' && plan?.dateShift ? plan : null;
+        const picker = {dialog, step, tab, choice:undefined, day:datePlan ? replacementDates(datePlan)[1] : null};
         bookingPicker = picker;
         if (step === 2) {
           state.flightTab = tab;
           state.showEarlierReturns = false;
-          state.extraFlights = {[tab]:false};
         } else {
           state.hotelMapCollapsed = false;
           state.hotelFilter = 'all';
@@ -2538,7 +3222,21 @@
           dialog.querySelector('.booking-picker-content')?.replaceChildren();
           syncApprovalAvatars(document.getElementById('app'));
           updateHotelMap(document.getElementById('app'));
-          if (choice !== undefined) applyBookingChoice(step, tab, choice);
+          if (choice !== undefined) {
+            const issue = pendingBookingIssue();
+            const plannedStep = step === 2 ? tab : issue?.steps?.find(item => item === 'hotel' || item === 'room');
+            if (plannedStep && (issue?.tab === plannedStep || issue?.steps?.includes(plannedStep))) {
+              if (choice) {
+                if (picker.day) issue.dates = [Math.min(replacementDates(issue)[0], picker.day), picker.day];
+                const choices = issue.choices ??= {};
+                if (issue.steps?.length > 1 && replacementCandidate({...issue, choices:null}, plannedStep)?.id === choice) {
+                  delete choices[plannedStep];
+                } else choices[plannedStep] = choice;
+                rememberApproval();
+                render();
+              }
+            } else applyBookingChoice(step, tab, choice);
+          }
           if (state.step === 4) {
             document.querySelector(`.trip-page [data-action="edit-trip-booking"][data-step="${step}"][data-tab="${tab}"]`)?.focus({preventScroll:true});
           }
@@ -2549,6 +3247,7 @@
         const field = step === 3 ? 'hotelId' : tab === 'out' ? 'outFlightId' : 'retFlightId';
         if (state[field] === id || currentApproval?.ownerId !== employee.id) return;
         state[field] = id;
+        if (step === 3) state.roomOverride = null;
         if (!state.hotelId) state.hotelStop = false;
         state.reasonError = false;
         render();
@@ -2559,23 +3258,65 @@
         const trip = snapshot();
         const changes = tripChanges(baseline, trip);
         const count = changes.filter(([field]) => ['Рейс туда','Рейс обратно','Проживание','Даты'].includes(field)).length;
-        return {trip, changes, count};
+        return {trip, changes, count, hotelOverrun:changedHotelOverrun(baseline, trip)};
       }
 
-      function renderTripPageDraft(count, trip) {
+      function changedHotelOverrun(before, trip) {
+        return trip.hotelId !== before.hotelId && trip.overrun.hotelOver > 0;
+      }
+
+      function hasPersonalDateChange(previous) {
+        const days = previous ? [previous.startDay, previous.endDay] : state.originalDates;
+        return Boolean(days && (days[0] !== state.startDay || days[1] !== state.endDay));
+      }
+
+      function renderDateUndo(compact = false) {
+        return `<button class="btn-secondary" type="button" data-action="restore-review-option" data-field="dates">${compact ? 'Отменить правку' : 'Отменить изменение дат'}</button>`;
+      }
+
+      function dateChangeMessage(hasHotel) {
+        return hasHotel ? 'Обновил билеты и проживание под новые даты поездки.' : 'Обновил билеты под новые даты поездки.';
+      }
+
+      function renderTripChangeReason() {
+        return `<section class="review-justification trip-change-reason" aria-labelledby="trip-change-reason-title">
+          <h2 id="trip-change-reason-title">${approvedTrip ? 'Повторное согласование' : 'Дополнительное согласование'}</h2>
+          <p>Объясните, почему выбрали проживание выше лимита.</p>
+          <textarea id="reason-textarea" class="reason-area" rows="3" placeholder="Причина превышения лимита"
+            aria-label="Причина превышения лимита" aria-invalid="${state.reasonError}">${esc(state.changeReason)}</textarea>
+          ${renderReasonChips(REASON_CHIPS, state.changeReason)}
+          <p class="review-agreement-note">Руководитель увидит пояснение вместе с изменениями в заявке.</p>
+        </section>`;
+      }
+
+      function validateTripChangeReason(required) {
+        if (!required || state.changeReason.trim()) return true;
+        state.reasonError = true;
+        const area = document.getElementById('reason-textarea');
+        area?.setAttribute('aria-invalid','true');
+        area?.focus();
+        return false;
+      }
+
+      function renderTripPageDraft({count, trip, changes}) {
         const amount = ['','одно изменение','два изменения','три изменения','четыре изменения'][count];
-        const text = `Внесено ${amount}, можете внести ещё`;
-        const needReason = trip.overrun.hasOver && !currentApproval.trip.overrun?.hasOver;
-        return `<footer class="trip-page-draft">
-          ${needReason ? `<textarea id="reason-textarea" class="reason-area" rows="2" placeholder="Причина превышения лимита"
-            aria-label="Причина превышения лимита" aria-invalid="${state.reasonError}">${esc(state.reason)}</textarea>` : ''}
-          <div class="trip-continuation is-inline" data-avatar-mood="neutral" data-assistant-key="trip-page-draft-${count}">
+        const hotelAdded = !currentApproval.trip.hotelId && trip.hotelId;
+        const replacedFlight = pendingBookingIssue();
+        const exchange = getDirectExchange(trip, currentApproval);
+        const dateChanged = changes.some(([field]) => field === 'Даты');
+        const text = dateChanged ? dateChangeMessage(trip.hotelId) : exchange ? 'Эти изменения можно применить сразу.' : replacedFlight ? (count === 1 ? 'Рейс заменён. Можно внести ещё правки.'
+          : `Рейс заменён. Внесено ${amount}.`)
+          : hotelAdded && count === 1 ? 'Проживание добавлено, можете изменить что-нибудь ещё.'
+          : hotelAdded ? `Проживание добавлено. Внесено ${amount}.`
+          : `Внесено ${amount}, можете внести ещё`;
+        return `<footer class="trip-page-draft${hotelAdded && count === 1 ? ' is-stay-addition' : ''}">
+          <div class="trip-continuation is-inline" data-avatar-mood="neutral" data-assistant-key="trip-page-draft-${esc(text)}-${exchange?.label || 'approval'}">
             <span class="trip-avatar" aria-hidden="true"></span>
             <div class="trip-assistant">
-              <p class="trip-assistant-message" role="status">${text}</p>
+              <p class="trip-assistant-message" role="status">${assistantText(text)}</p>
               <div class="review-assistant-actions">
-                <button class="btn-secondary" type="button" data-action="discard-trip-page-draft">Отменить правки</button>
-                <button class="btn-primary" type="button" data-action="submit-trip-page-draft">На повторное согласование</button>
+                ${dateChanged ? renderDateUndo(true) : '<button class="btn-secondary" type="button" data-action="discard-trip-page-draft">Отменить правки</button>'}
+                <button class="btn-primary" type="button" data-action="submit-trip-page-draft">${exchange?.label || 'На повторное согласование'}</button>
               </div>
             </div>
           </div>
@@ -2588,11 +3329,14 @@
         if (action === 'pick-out' || action === 'pick-ret' || action === 'pick-hotel' || action === 'skip-hotel') {
           picker.choice = action === 'skip-hotel' ? null : target.dataset.id;
           picker.dialog.close();
+        } else if (action === 'booking-picker-day') {
+          picker.day = Number(target.dataset.day);
+          refreshBookingPicker();
+          picker.dialog.querySelector('[data-action="booking-picker-day"][aria-pressed="true"]')?.focus();
         } else if (action === 'toggle-earlier-returns') {
           state.showEarlierReturns = !state.showEarlierReturns;
           refreshBookingPicker();
-        } else if (action === 'extra-flights' || action === 'extra-hotels' || action === 'hotel-filter') {
-          if (action === 'extra-flights') state.extraFlights[picker.tab] = target.getAttribute('aria-expanded') !== 'true';
+        } else if (action === 'extra-hotels' || action === 'hotel-filter') {
           if (action === 'extra-hotels') state.extraHotels = target.getAttribute('aria-expanded') !== 'true';
           if (action === 'hotel-filter') state.hotelFilter = target.dataset.id;
           refreshBookingPicker();
@@ -2606,17 +3350,36 @@
         const x = pointer ? event.clientX : rect.x + rect.width / 2;
         const y = pointer ? event.clientY : rect.y + rect.height / 2;
         const record = currentApproval;
-        const title = exchange ? exchange.title : record.changes.length
+        const personalReview = pendingPersonalApproval(record);
+        const replacement = Boolean(record.bookingIssue?.replacedAt);
+        const combined = replacement && record.bookingIssue.additionalChanges?.length;
+        const hotelAdded = record.changes.some(([field, before, after]) => field === 'Проживание' && !before && after);
+        const moreBookingChecks = (record.bookingIssueArchive?.length ?? 0) < bookingScenarios(record).length - 1;
+        const title = personalReview ? 'Ваши изменения отправлены на согласование'
+          : record.bookingIssue?.includesPersonalChanges ? 'Изменения и замены отправлены на согласование'
+          : record.bookingIssue?.steps?.length > 1 ? 'Замены отправлены на согласование' : record.bookingIssue?.steps ? 'Замена отправлена на согласование' : combined ? 'Изменения отправлены на согласование' : replacement ? 'Замена отправлена на согласование' : exchange ? exchange.title : record.changes.length
           ? 'Изменения отправлены на согласование' : 'Заявка отправлена на согласование';
         const timing = record.reviewAt > record.sentAt
           ? 'рассмотрит заявку в следующий рабочий день' : 'обычно согласует за 2 часа';
-        const dialog = openDialog(title, `<p class="trip-sent-caption">${exchange ? 'Бронирования и документы обновлены.'
+        const caption = personalReview ? 'Отправили только ваши изменения. После согласования можно вернуться к замене.'
+          : exchange ? 'Бронирования и документы обновлены.'
+          : record.bookingIssue?.includesPersonalChanges ? 'Отправили ваши изменения и выбранные замены вместе.'
+          : replacement && moreBookingChecks ? 'После согласования продолжим проверять бронирования. Оплатим поездку, когда подтвердятся все варианты.'
+          : replacement && record.bookingIssue.steps ? `Сначала согласуем ${record.bookingIssue.steps.length > 1 ? 'замены' : 'замену'}.<br>Затем забронируем и оплатим поездку.`
+          : combined ? 'Отправили замену рейса и остальные изменения на повторное согласование. После согласования забронируем и оплатим поездку.'
+          : replacement ? 'Отправили новый рейс на согласование. После согласования забронируем и оплатим поездку.'
+          : hotelAdded ? (record.changes.length === 1 ? 'Отель забронируем и оплатим после согласования.'
+            : 'После согласования забронируем отель и применим остальные изменения.')
           : record.changes.length ? 'Ваши текущие бронирования остаются в силе. Обновим их автоматически после согласования изменений.'
-          : `${esc(record.manager)} ${timing}.<br>Затем автоматически забронируем и оплатим поездку.`}</p>
-          <button type="button" class="btn-secondary" data-action="view-trip-page">${exchange || record.changes.length ? 'Понятно' : 'Перейти к моей командировочке'}</button>`, false);
+          : moreBookingChecks ? `${record.manager} ${timing}.<br>После согласования проверим бронирования.`
+          : `${record.manager} ${timing}.<br>Затем автоматически забронируем и оплатим поездку.`;
+        const dialog = openDialog(title, `<p class="trip-sent-caption">${caption.split('<br>').map(assistantText).join('<br>')}</p>
+          <button type="button" class="btn-secondary" data-action="view-trip-page">${personalReview || exchange || replacement || record.changes.length ? 'Понятно' : 'Перейти к моей командировочке'}</button>`, false);
         dialog.classList.add('trip-sent-dialog');
         const panel = document.createElement('section');
         panel.className = 'trip-sent-panel';
+        const autoContinueDelay = 5000;
+        panel.style.setProperty('--trip-sent-timeout', `${autoContinueDelay}ms`);
         panel.append(...dialog.children);
         panel.querySelector('.dialog-close').remove();
         panel.insertAdjacentHTML('afterbegin',`<div class="trip-sent-portrait trip-continuation is-inline status-assistant"
@@ -2625,22 +3388,60 @@
         wave.className = 'trip-sent-wave';
         wave.setAttribute('aria-hidden','true');
         dialog.append(wave, panel);
-        dialog.addEventListener('close', () => {
-          window.tripAssistant.capture();
+        let autoContinueTimer;
+        let leaving = false;
+        const prepareTripPage = () => {
           state.step = 4;
           window.scrollTo({top:0, behavior:'instant'});
-          render();
-          if (!exchange && !record.changes.length && !motionPreference.matches) {
+          render({deferTripAvatar:true});
+          if (!personalReview && !exchange && !replacement && !record.changes.length && !motionPreference.matches) {
             document.querySelectorAll('.trip-page-intro > *, .trip-page .review-booking').forEach((item, index) => {
-              item.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],
+              item.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],
                 {duration:230, delay:index * 42, fill:'backwards', easing:'cubic-bezier(.22,.75,.22,1)'});
             });
           }
+        };
+        const continueToTrip = () => {
+          if (leaving || !dialog.open || !dialog.contains(panel)) return;
+          clearTimeout(autoContinueTimer);
+          if (motionPreference.matches) {
+            dialog.close();
+            return;
+          }
+          leaving = true;
+          const duration = 280;
+          const easing = 'cubic-bezier(.22,.75,.22,1)';
+          dialog.style.setProperty('--trip-sent-exit-duration', `${duration}ms`);
+          dialog.style.setProperty('--trip-sent-exit-easing', easing);
+          dialog.setAttribute('data-leaving', '');
+          prepareTripPage();
+          const fade = dialog.animate([{opacity:1},{opacity:0}], {duration, easing, fill:'forwards'});
+          const closeAfterFade = () => {
+            if (dialog.open && dialog.contains(panel)) dialog.close();
+          };
+          fade.finished.then(closeAfterFade, closeAfterFade);
+          dialog.addEventListener('close', () => fade.cancel(), {once:true});
+        };
+        const cancel = event => {
+          event.preventDefault();
+          continueToTrip();
+        };
+        panel.querySelector('[data-action="view-trip-page"]').addEventListener('click', continueToTrip);
+        dialog.addEventListener('cancel', cancel);
+        dialog.addEventListener('close', () => {
+          clearTimeout(autoContinueTimer);
+          dialog.removeEventListener('cancel', cancel);
+          dialog.removeAttribute('data-leaving');
+          dialog.style.removeProperty('--trip-sent-exit-duration');
+          dialog.style.removeProperty('--trip-sent-exit-easing');
+          if (!leaving) prepareTripPage();
+          syncTripAvatar(document.getElementById('app'));
           if (currentApproval?.result === 'pending') resolveApproval(Date.now() + 3500);
           document.querySelector('.trip-page-pill')?.focus({preventScroll:true});
         }, {once:true});
         window.tripAssistant.sync(null, null);
         dialog.showModal();
+        autoContinueTimer = setTimeout(continueToTrip, autoContinueDelay);
         const mountPortrait = () => {
           if (dialog.open && dialog.contains(panel)) window.tripAssistant.sync(panel.querySelector('.trip-continuation'), null);
         };
@@ -2678,6 +3479,8 @@
         currentApproval = {
           trip, changes, ownerId: employee.id, submittedBy: employee.name, manager: getProjectObj().manager,
           sentAt, reviewAt: reviewSchedule(sentAt), result: 'pending',
+          ...(!bookingDemo && editingTrip && !approvedTrip.trip.hotelId && trip.hotelId && getAvailableHotels(trip.dest).length > 1
+            ? {hotelReplacementFollowUp:true} : {}),
         };
         if (exchange) {
           currentApproval = {...currentApproval, result: 'approved',
@@ -2689,6 +3492,7 @@
         editingTrip = false;
         visitedEditSections = false;
         state.reasonError = false;
+        state.changeReason = '';
         state.approvalComplete = Boolean(exchange);
         state.statusDetailsOpen = false;
         state.statusChecksOpen = true;
@@ -2713,7 +3517,6 @@
         if (!event.target.isConnected) return;
         if (event.target.matches?.('.trip-status-details')) {
           state.statusDetailsOpen = event.target.open;
-          if (event.target.open) requestAnimationFrame(updateReviewChangeLabels);
         }
         if (event.target.matches?.('.trip-status-check-details')) state.statusChecksOpen = event.target.open;
       }, true);
@@ -3344,72 +4147,24 @@
       }
 
       let chromeFrame = 0;
-      const titleMeasure = document.createElement('canvas').getContext('2d');
-
       function updateSelectionChrome() {
-        const hero = document.querySelector('.selection-hero');
-        if (!hero) return;
-        const workspace = hero.closest('.selection-workspace');
-        const narrow = matchMedia('(max-width:820px)').matches;
-        const gap = narrow ? 8 : 24;
-        const progress = Math.max(0, Math.min(1, (scrollY - 10) / 118));
-        const blend = motionPreference.matches ? Number(progress > .55) : progress * progress * (3 - 2 * progress);
-        const interpolate = (from,to) => from + (to - from) * blend;
-        workspace.style.setProperty('--compact-progress', blend);
-        const box = hero.getBoundingClientRect();
-        const panelWidth = Math.min(box.width, 1190);
-        const panelInset = (box.width - panelWidth) / 2;
-        const padding = narrow ? 12 : 24;
-        const compactGap = 24;
-        const innerWidth = panelWidth - 2 * padding;
-        const title = hero.querySelector('.home-trip-name');
-        const titleText = title.querySelector('.home-trip-title-text').textContent || state.goal;
-        const titleStyle = getComputedStyle(title);
-        titleMeasure.font = `${titleStyle.fontWeight} 48px ${titleStyle.fontFamily}`;
-        const titleWidthAt48 = titleMeasure.measureText(titleText).width;
-        const titleControls = hero.querySelector('.home-edit-title') ? 44 : 0;
-        const fullFont = narrow ? 31 : Math.min(48, Math.max(31, window.innerWidth * .04));
-        const compactFont = fullFont - (narrow ? 10 : 16);
-        const headingWidth = (width, font) => Math.min(
-          width - Math.max(310, width * .42) - compactGap,
-          Math.max(width * .36, titleWidthAt48 * font / 48 + titleControls + 4)
-        );
-        const fullHeading = narrow ? box.width : headingWidth(box.width, fullFont);
-        const compactHeading = narrow ? innerWidth : headingWidth(innerWidth, compactFont);
-        const fullBarX = narrow ? 0 : fullHeading + compactGap;
-        const compactBarX = panelInset + padding + (narrow ? 0 : compactHeading + compactGap);
-        const barLeft = interpolate(fullBarX, compactBarX);
-        const barRight = interpolate(box.width, box.width - panelInset - padding);
-        const fullBarY = narrow ? 69 : 12;
-        const fullBarHeight = 57;
-        const fullHeight = narrow ? fullBarY + fullBarHeight : 81;
-        const compactBarY = narrow ? 60 : padding;
-        const compactBarHeight = narrow ? 44 : 52;
-        const compactHeight = compactBarY + compactBarHeight + padding;
-        const compactTop = gap;
-        const controlsTop = compactTop + compactHeight + gap;
-        const set = (name,value) => workspace.style.setProperty('--' + name, value + 'px');
-
-        hero.toggleAttribute('data-compact', blend === 1);
+        const dock = document.querySelector('.ticket-heading-dock');
+        if (!dock) return;
+        const panel = dock.firstElementChild;
+        const workspace = dock.closest('.selection-workspace');
+        const mobile = matchMedia('(max-width:620px)').matches;
+        const travel = Math.max(0, Math.min(1, (window.scrollY - 12) / 106));
+        const blend = motionPreference.matches ? Number(travel > .55) : travel * travel * (3 - 2 * travel);
+        const tripMeta = panel.querySelector('.trip-meta');
+        const editing = panel.querySelector('[data-editing],.cal-pop');
+        const progress = editing ? 0 : blend;
+        panel.style.setProperty('--ticket-compact', progress);
+        workspace.style.setProperty('--compact-progress', progress);
+        panel.toggleAttribute('data-folding', progress > 0);
+        tripMeta.inert = progress > .85;
+        const controlsTop = Math.ceil(panel.getBoundingClientRect().bottom + (mobile ? 8 : 12));
         workspace.dataset.controlsTop = controlsTop;
-        set('selection-controls-top', controlsTop);
-        set('hero-reserved-height', fullHeight);
-        set('selection-hero-top', compactTop);
-        set('hero-frame-inset', interpolate(0,panelInset));
-        set('hero-frame-height', interpolate(fullHeight,compactHeight));
-        set('hero-heading-left', interpolate(0,panelInset + padding));
-        set('hero-heading-top', interpolate(0,padding));
-        const availableHeading = interpolate(fullHeading, compactHeading);
-        set('hero-heading-width', availableHeading);
-        set('hero-title-font', Math.min(interpolate(fullFont, compactFont),
-          (availableHeading - titleControls - 4) * 48 / Math.max(1, titleWidthAt48)));
-        set('hero-bar-left', barLeft);
-        set('hero-bar-top', interpolate(fullBarY,compactBarY));
-        set('hero-bar-width', Math.max(0, barRight - barLeft));
-        set('hero-bar-height', interpolate(fullBarHeight,compactBarHeight));
-        const controls = workspace.querySelector('.flight-direction-dock, .hotel-search-tools');
-        const controlGap = controls ? parseFloat(getComputedStyle(controls).marginBottom) || 0 : 0;
-        set('flight-timeline-top', controlsTop + (controls?.offsetHeight || 0) + controlGap);
+        workspace.style.setProperty('--selection-controls-top', controlsTop + 'px');
         const mapShell = workspace.querySelector('.has-map .map-shell');
         if (mapShell) updateHotelMapFrame(mapShell);
       }
@@ -3421,6 +4176,18 @@
           updateSelectionChrome();
         });
       }
+
+      function expandedFlightListTop(module) {
+        const dock = module.closest('.selection-workspace').querySelector('.ticket-heading-dock');
+        const heading = dock.firstElementChild;
+        const progress = heading.style.getPropertyValue('--ticket-compact');
+        heading.style.setProperty('--ticket-compact', '1');
+        const compactHeight = heading.offsetHeight;
+        heading.style.setProperty('--ticket-compact', progress);
+        const gap = matchMedia('(max-width:620px)').matches ? 8 : 12;
+        return parseFloat(getComputedStyle(dock).top) + compactHeight + gap
+          + module.querySelector('.flight-direction-dock').offsetHeight + 24;
+      }
       window.addEventListener('scroll', queueSelectionChrome, {passive:true});
       window.addEventListener('resize', queueSelectionChrome);
       motionPreference.addEventListener('change', queueSelectionChrome);
@@ -3428,7 +4195,7 @@
       function navigateJourneyStep(next) {
         if (next === 5 && !getHotel()) state.hotelStop = false;
         const changingStep = next !== state.step;
-        if (next !== 2) state.reviewFlightEdit = null;
+        if (next === 5 || state.step === 5) state.reviewReached = true;
         if (editingTrip && changingStep && next <= 3) visitedEditSections = true;
         const hasAssistant = window.tripAssistant.capture();
         if (changingStep) {
@@ -3447,7 +4214,134 @@
         }
       }
 
-      function render() {
+      const bookingComparisonStarts = new WeakMap();
+      const bookingComparisonTimers = [];
+
+      function initBookingComparisons(root) {
+        const comparisons = root.querySelectorAll('[data-booking-comparison]');
+        if (!comparisons.length) return;
+        const issue = pendingBookingIssue();
+        const startedAt = bookingComparisonStarts.get(issue) ?? performance.now();
+        if (issue) bookingComparisonStarts.set(issue, startedAt);
+        let replacementIndex = 0;
+
+        comparisons.forEach(comparison => {
+          const personal = comparison.hasAttribute('data-personal');
+          const previous = comparison.querySelector('.booking-previous');
+          const toggle = previous.querySelector('.booking-previous-toggle');
+          const detail = previous.querySelector('.booking-previous-detail');
+          let initial = !personal;
+          let hovered = false;
+          let pinned = false;
+          const sync = () => {
+            const open = initial || hovered || pinned;
+            const changed = open !== comparison.hasAttribute('data-open');
+            const panel = changed && !initial && root.querySelector('.trip-actions-placement');
+            const from = panel ? panel.getBoundingClientRect() : null;
+            toggle.setAttribute('aria-expanded', String(open));
+            detail.inert = !open;
+            comparison.toggleAttribute('data-open', open);
+            if (panel) layoutTripActions(false, {from, detail});
+          };
+          previous.addEventListener('pointerenter', event => {
+            if (event.pointerType === 'touch' || initial) return;
+            hovered = true;
+            sync();
+          });
+          previous.addEventListener('pointerleave', () => {
+            hovered = false;
+            sync();
+          });
+          toggle.addEventListener('click', () => {
+            pinned = !pinned && !initial;
+            initial = false;
+            hovered = false;
+            sync();
+          });
+
+          const remaining = personal ? 0 : startedAt + 5000 + replacementIndex++ * 650 - performance.now();
+          if (remaining > 0) {
+            bookingComparisonTimers.push(setTimeout(() => {
+              initial = false;
+              sync();
+            }, remaining));
+          } else {
+            initial = false;
+          }
+          sync();
+        });
+      }
+
+      function bookingComparisonHeightDelta(comparison, open) {
+        const previous = comparison.querySelector('.booking-previous');
+        const toggle = previous.querySelector('.booking-previous-toggle');
+        const detail = previous.querySelector('.booking-previous-detail');
+        const previousStyle = getComputedStyle(previous);
+        const toggleStyle = getComputedStyle(toggle);
+        const state = open ? 'open' : 'closed';
+        const margin = parseFloat(previousStyle.getPropertyValue(`--booking-margin-${state}`));
+        const padding = parseFloat(toggleStyle.getPropertyValue(`--booking-toggle-padding-${state}`));
+        const height = open ? detail.querySelector('.booking-previous-body').getBoundingClientRect().height : 0;
+        return height - detail.getBoundingClientRect().height
+          + margin - parseFloat(previousStyle.marginBottom)
+          + padding - parseFloat(toggleStyle.paddingBottom);
+      }
+
+      function layoutTripActions(reserveSpace = true, {from = null, detail = null} = {}) {
+        const trip = document.querySelector('.trip-page');
+        const panel = trip?.querySelector('.trip-actions-placement');
+        if (!panel) return;
+        const cards = [...trip.querySelectorAll('.review-booking-card,.trip-change-reason')];
+        const targetCard = trip.querySelector(`[aria-labelledby="review-${panel.dataset.target}-title"] > .review-booking-card`);
+        const bookingWidth = targetCard?.offsetWidth ?? Math.max(...cards.filter(card => card.matches('.review-booking-card')).map(card => card.offsetWidth));
+        panel.style.setProperty('--trip-actions-card-width', `${bookingWidth}px`);
+        const assistant = panel.querySelector('.trip-assistant');
+        const message = assistant.querySelector('.trip-assistant-message');
+        panel.style.setProperty('--trip-avatar-offset', `${assistant.clientWidth - message.offsetWidth}px`);
+        // Choose the placement from the final card heights before the fold starts.
+        const bottom = (card, expanded = false) => card.getBoundingClientRect().bottom
+          + [...card.querySelectorAll('[data-booking-comparison]')].reduce((height, comparison) =>
+            height + bookingComparisonHeightDelta(comparison, expanded || comparison.hasAttribute('data-open')), 0);
+        const contentBottom = Math.max(...cards.map(card => bottom(card)));
+        const fits = bottom => bottom + panel.offsetHeight + 40 <= innerHeight;
+        const parent = targetCard && fits(bottom(targetCard)) ? targetCard.parentElement : trip;
+        const overlay = parent === trip && !fits(contentBottom);
+        const moved = panel.parentElement !== parent || overlay !== panel.hasAttribute('data-overlay');
+        const previous = moved || !detail ? from : null;
+        if (panel.parentElement !== parent) {
+          const focused = panel.contains(document.activeElement) ? document.activeElement : null;
+          parent.append(panel);
+          focused?.focus({preventScroll:true});
+        }
+        panel.toggleAttribute('data-overlay', overlay);
+        if (previous && !motionPreference.matches && previous.bottom > 0 && previous.top < innerHeight) {
+          panel.getAnimations().filter(animation => animation.id === 'trip-actions-move').forEach(animation => animation.cancel());
+          const next = panel.getBoundingClientRect();
+          const x = previous.left - next.left;
+          const y = previous.top - next.top;
+          if (Math.hypot(x, y) > 1) {
+            const fold = detail?.getAnimations().find(animation => animation.transitionProperty === 'grid-template-rows');
+            const movement = panel.animate([{transform:`translate(${x}px,${y}px)`}, {transform:'none'}],
+              fold ? {
+                duration: fold.effect.getComputedTiming().duration,
+                easing: getComputedStyle(detail).transitionTimingFunction
+              } : {duration:280,easing:'cubic-bezier(.22,.75,.25,1)'});
+            movement.id = 'trip-actions-move';
+          }
+        }
+        if (reserveSpace) {
+          const reserve = panel.offsetHeight + 48;
+          trip.style.setProperty('--trip-scroll-height',
+            `${Math.ceil(Math.max(...cards.map(card => bottom(card, true))) - trip.getBoundingClientRect().top + reserve)}px`);
+        }
+      }
+
+      window.addEventListener('resize', () => layoutTripActions());
+      document.fonts.ready.then(() => layoutTripActions());
+
+      function render({deferTripAvatar = false} = {}) {
+        updateBrandFlip();
+        bookingComparisonTimers.splice(0).forEach(clearTimeout);
         window.tripAssistant.capture();
         cancelFlightPreview();
         if (state.step !== 5) {
@@ -3492,10 +4386,12 @@
 
         if (state.step === 4) {
           const currentChecks = app.querySelector('.trip-status-check-details');
+          const previousActions = app.querySelector('.trip-actions-placement')?.getBoundingClientRect();
           if (currentChecks) state.statusChecksOpen = currentChecks.open;
           app.innerHTML = renderStep4();
-          updateReviewChangeLabels();
-          syncTripAvatar(app);
+          initBookingComparisons(app);
+          layoutTripActions(true, {from:previousActions});
+          if (!deferTripAvatar) syncTripAvatar(app);
           bindInputs();
           if (!bookingPicker?.dialog.open) updateHotelMap(app);
           return;
@@ -3506,7 +4402,7 @@
         previousScreen = screen;
         const workspaceHTML = state.step === 2 ? renderStep2() : state.step === 3 ? renderStep3() : renderReview();
         app.innerHTML = `
-          <div class="workspace-grid ${state.step === 5 ? 'review-workspace' : 'selection-workspace'} ${state.step === 3 ? 'hotels-workspace' : ''}">
+          <div class="workspace-grid ${state.step === 5 ? 'review-workspace' : 'selection-workspace'} ${state.step === 3 ? 'hotels-workspace' : state.step === 2 ? 'ticket-workspace' : ''} ${entering && state.step === 2 ? 'ticket-entering' : ''}">
             <div class="main-col">
               ${renderStepsBar()}
               <div class="workspace-content ${entering ? 'entering' : ''}">${workspaceHTML}</div>
@@ -3515,8 +4411,8 @@
           </div>
         `;
 
+        if (state.step === 5) initBookingComparisons(app);
         syncTripAvatar(app);
-        if (state.step === 5) updateReviewChangeLabels();
         animateJourneyProgress(app);
         updateSelectionChrome();
         updateHotelMap(app);
@@ -3553,15 +4449,17 @@
         const reasonArea = document.getElementById('reason-textarea');
         if (reasonArea) {
           reasonArea.addEventListener('input', function (e) {
-            state.reason = e.target.value;
-            if (state.reason.trim() && state.reasonError) {
+            const value = e.target.value;
+            if (state.step === 4) state.changeReason = value;
+            else state.reason = value;
+            if (value.trim() && state.reasonError) {
               state.reasonError = false;
               reasonArea.classList.remove('error');
               reasonArea.setAttribute('aria-invalid', 'false');
             }
             const chips = document.querySelectorAll('#reason-chips .overrun-chip');
             chips.forEach(btn => {
-              const active = state.reason === btn.dataset.reason;
+              const active = value === btn.dataset.reason;
               btn.classList.toggle('active', active);
               btn.setAttribute('aria-pressed', String(active));
             });
@@ -3627,14 +4525,10 @@
         template.innerHTML = renderStepsBar() + renderStep2() + renderStepContinuation();
         const nextModule = template.content.querySelector('.flight-module');
         module.dataset.activeRoute = state.flightTab;
+        module.toggleAttribute('data-out-picked', Boolean(getOutFlight()));
         updateRenderedChildren(module, nextModule);
-        for (const selector of ['.trip-heading', '.journey-step-shell']) {
-          updateRenderedChildren(app.querySelector(selector), template.content.querySelector(selector));
-        }
-        const progress = template.content.querySelector('[data-journey-progress]').dataset.journeyProgress;
-        app.querySelector('[data-journey-progress]').dataset.journeyProgress = progress;
-        setJourneyTarget?.(Number(progress));
-        updateSelectionChrome();
+        updateRenderedChildren(app.querySelector('.ticket-heading .journey-step-shell'),
+          template.content.querySelector('.ticket-heading .journey-step-shell'));
 
         const next = template.content.querySelector('.trip-continuation');
         if (next) app.querySelector('.main-col').append(next);
@@ -3698,24 +4592,11 @@
         cancelFlightPreview();
         if (focus) document.querySelector(`.dir-tab[data-tab="${tab}"]`)?.focus({preventScroll:true});
         refreshFlightScreen();
-        if (!motionPreference.matches) {
-          const header = document.querySelector('#timeline-card-' + tab);
-          header?.querySelectorAll('.tl-meeting-tag, .tl-hotel-switch').forEach(control => {
-            control.animate(
-              [{opacity:0, scale:.96}, {opacity:1, scale:1}],
-              {delay:330, duration:150, easing:'cubic-bezier(.2,.75,.2,1)', fill:'backwards'}
-            );
-          });
-        }
         if (editingTrip) window.tripAssistant.dock();
-        const behavior = motionPreference.matches ? 'instant' : 'smooth';
-        if (matchMedia('(max-width:700px)').matches) {
-          document.getElementById('flight-route-' + tab)?.scrollIntoView({block:'start', behavior});
-        } else if (tab === 'ret') {
-          const module = document.querySelector('.flight-module');
-          const top = module?.getBoundingClientRect().top;
-          const offset = Number(module?.closest('.selection-workspace').dataset.controlsTop) || 24;
-          if (top < offset) window.scrollTo({top:Math.max(0,scrollY + top - offset), behavior});
+        if (matchMedia('(max-width:820px)').matches && !motionPreference.matches) {
+          document.querySelector(`#flight-route-${tab} .flight-list`)?.animate(
+            [{opacity:.65}, {opacity:1}], {duration:180,easing:'ease-out'}
+          );
         }
       }
 
@@ -3751,12 +4632,14 @@
 
       function moveDirectionPreview(now) {
         const preview = directionPreview;
-        const {tab} = preview;
+        const {tab, route, activeRoute} = preview;
         preview.frame = 0;
         const tabs = tab.parentElement.getBoundingClientRect();
         const width = tab.offsetWidth;
         const height = tab.offsetHeight;
-        const left = Math.min(Math.max(12, preview.pointerX - width / 2), document.documentElement.clientWidth - width - 12);
+        const onRight = route.offsetLeft > activeRoute.offsetLeft;
+        const pointerSide = onRight ? preview.pointerX + 12 : preview.pointerX - width - 12;
+        const left = Math.min(Math.max(12, pointerSide), document.documentElement.clientWidth - width - 12);
         const top = Math.min(Math.max(12, preview.pointerY - height / 2), innerHeight - height - 12);
         const targetX = left - tabs.left - tab.offsetLeft;
         const targetY = top - tabs.top - tab.offsetTop;
@@ -3782,7 +4665,7 @@
         }
         const route = event.target.closest('.flight-route[data-active="false"]');
         const activeRoute = route?.parentElement.querySelector('.flight-route[data-active="true"]');
-        if (!route || window.tripAssistant.blocksDirectionHover(event, activeRoute) || event.pointerType !== 'mouse' || !directionHover.matches || motionPreference.matches) {
+        if (!route || !activeRoute || window.tripAssistant.blocksDirectionHover(event, activeRoute) || event.pointerType !== 'mouse' || !directionHover.matches || motionPreference.matches) {
           clearDirectionPreview();
           return;
         }
@@ -3792,7 +4675,7 @@
           const [x = 0, y = 0] = getComputedStyle(tab).translate.split(' ').map(value => parseFloat(value) || 0);
           tab.classList.add('is-following-pointer');
           tab.style.translate = `${x}px ${y}px`;
-          directionPreview = {route, tab, x, y, frame: 0, lastFrame: 0};
+          directionPreview = {route, activeRoute, tab, x, y, frame: 0, lastFrame: 0};
         }
         directionPreview.pointerX = event.clientX;
         directionPreview.pointerY = event.clientY;
@@ -3804,6 +4687,12 @@
       motionPreference.addEventListener('change', clearDirectionPreview);
 
       document.addEventListener('pointermove', e => {
+        if (brandTarget === 180 && e.pointerType !== 'touch' && !document.querySelector('dialog[open]')) {
+          const {left, right, top, bottom} = brandMark.getBoundingClientRect();
+          const dx = Math.max(left - e.clientX, e.clientX - right, 0);
+          const dy = Math.max(top - e.clientY, e.clientY - bottom, 0);
+          if (Math.hypot(dx, dy) <= 200) turnBrandTo(0);
+        }
         if (e.pointerType === 'mouse') lastFlightPointer = {x:e.clientX,y:e.clientY};
         if (window.tripAssistant.blocksHover(e)) {
           clearDirectionPreview();
@@ -3852,18 +4741,19 @@
       });
 
       function clearTripSelections() {
-        state.reviewFlightEdit = null;
+        state.reviewReached = false;
         state.originalDates = null;
         state.outFlightId = null;
         state.retFlightId = null;
         state.hoverFlightId = null;
         state.hotelId = null;
+        state.roomOverride = null;
         state.hotelInspectId = null;
         state.hotelStop = false;
         state.hotelFilter = 'all';
         state.hotelMapCollapsed = false;
-        state.extraFlights = {};
         state.showEarlierReturns = false;
+        state.showLateOutbound = false;
         state.extraHotels = undefined;
         state.reason = '';
         state.reasonError = false;
@@ -3923,26 +4813,81 @@
         } else if (action === 'discard-trip-page-draft' && state.step === 4) {
           restoreTrip(currentApproval.trip);
           render();
+        } else if (action === 'submit-only-personal' && state.step === 4 && currentApproval?.ownerId === employee.id) {
+          submitPersonalBookingChanges(target, e);
         } else if (action === 'submit-trip-page-draft' && state.step === 4 && currentApproval?.ownerId === employee.id) {
-          const {trip,count} = tripPageDraft();
-          if (!count) return;
-          if (trip.overrun.hasOver && !currentApproval.trip.overrun?.hasOver && !state.reason.trim()) {
-            state.reasonError = true;
-            const area = document.getElementById('reason-textarea');
-            area?.setAttribute('aria-invalid','true');
-            area?.focus();
+          const {trip, count, hotelOverrun: needReason} = tripPageDraft();
+          if (!count || unresolvedBookingIssue()) return;
+          if (!validateTripChangeReason(needReason)) return;
+          if (needReason) trip.reason = state.changeReason.trim();
+          if (pendingBookingIssue()) {
+            submitBookingReplacement(trip, target, e, needReason);
             return;
           }
           const baseline = currentApproval.trip;
+          const exchange = getDirectExchange(trip, currentApproval);
           if (currentApproval.result === 'pending') {
             withdrawPendingTrip();
             restoreTrip(trip);
           }
           editingTrip = canEditApprovedTrip(currentApproval);
-          if (!saveTripSubmission(trip, null, baseline)) return;
-          showTripSubmitted(target, e, null);
-        } else if (action === 'view-trip-page') {
-          document.getElementById('help-dialog').close();
+          if (!saveTripSubmission(trip, exchange, baseline)) return;
+          showTripSubmitted(target, e, exchange);
+        } else if (action === 'restore-review-option') {
+          const previous = state.step === 4 ? currentApproval.trip : editingTrip ? approvedTrip?.trip : null;
+          const field = target.dataset.field;
+          if (!previous && !state.originalDates) return;
+          const [startDay, endDay] = previous ? [previous.startDay, previous.endDay] : state.originalDates;
+          const plan = pendingBookingPlan();
+          if (plan?.dateShift && plan.dates && (field === 'dates' || field === 'flight-out')) {
+            plan.dates = field === 'dates' ? [startDay, endDay] : [Math.min(startDay, plan.dates[1]), plan.dates[1]];
+            if (field === 'dates') delete plan.choices.ret;
+            rememberApproval();
+          }
+          if (field === 'hotel') {
+            state.hotelId = previous.hotelId;
+            state.roomOverride = previous.roomOverride;
+            if (!state.hotelId) state.hotelStop = false;
+          } else if (field === 'dates') {
+            state.startDay = startDay;
+            state.endDay = endDay;
+          } else {
+            const outbound = field === 'flight-out';
+            const tab = outbound ? 'out' : 'ret';
+            if (previous) state[flightChoiceField[tab]] = previous[flightChoiceField[tab]];
+            if (outbound && startDay <= state.endDay) state.startDay = startDay;
+            if (!outbound && endDay >= state.startDay) state.endDay = endDay;
+          }
+          state.reasonError = false;
+          render();
+          if (field === 'dates') {
+            document.querySelector('[data-pop="review-dates"]')?.focus({preventScroll:true});
+            return;
+          }
+          const restoredBooking = field.startsWith('flight')
+            ? document.querySelectorAll('.review-flight')[field === 'flight-out' ? 0 : 1]
+            : document.querySelector('[aria-labelledby="review-stay-title"]');
+          restoredBooking?.querySelector('.text-action,.btn-secondary')?.focus({preventScroll:true});
+        } else if (action === 'restore-booking-suggestion' && currentApproval?.ownerId === employee.id) {
+          const issue = pendingBookingIssue();
+          const explicitStep = target.dataset.replacementStep;
+          const step = issue?.tab ?? (issue?.steps?.length === 1 ? issue.steps[0]
+            : issue?.steps?.includes(explicitStep) ? explicitStep : null);
+          if (!step || !issue.choices?.[step]) return;
+          delete issue.choices[step];
+          if (issue.dateShift) delete issue.dates;
+          rememberApproval();
+          render();
+          const nextFocus = explicitStep
+            ? document.querySelector(`[data-booking-comparison="${step === 'room' ? 'hotel' : step}"]`)
+              ?.parentElement.querySelector('[data-action="edit-trip-booking"]')
+            : document.querySelector('.booking-replacement .btn-primary');
+          nextFocus?.focus({preventScroll:true});
+        } else if (action === 'booking-plan-accept' && currentApproval?.ownerId === employee.id) {
+          const plan = pendingBookingPlan();
+          if (plan) acceptBookingPlan(plan, target, e);
+        } else if (action === 'accept-booking-replacement') {
+          acceptBookingReplacement(target.dataset.id, target, e);
         } else if (action === 'edit-trip-booking' && currentApproval?.ownerId === employee.id) {
           openBookingPicker(target);
         } else if (action === 'cancel-trip-edit' && editingTrip) {
@@ -3950,12 +4895,48 @@
           visitedEditSections = false;
           restoreTrip(approvedTrip.trip);
           render();
+        } else if (action === 'toggle-late-outbound') {
+          const group = document.getElementById('ticket-late-outbound');
+          if (!group || group.hasAttribute('data-closing')) return;
+          const module = group.closest('.ticket-flights');
+          const scrollBehavior = motionPreference.matches ? 'instant' : 'smooth';
+          const setLateOpen = open => {
+            if (open) module.dataset.lateReturnScroll = String(window.scrollY);
+            state.showLateOutbound = open;
+            refreshFlightScreen();
+            if (!open) {
+              module.querySelector('[data-action="toggle-late-outbound"]')?.focus({preventScroll:true});
+              return;
+            }
+            const collapse = module.querySelector('[data-action="toggle-late-outbound"][aria-expanded="true"]');
+            collapse.focus({preventScroll:true});
+            const list = group.getBoundingClientRect();
+            const footer = group.parentElement.getBoundingClientRect();
+            const topInset = expandedFlightListTop(module);
+            const fits = footer.bottom - list.top <= innerHeight - topInset - 24;
+            const delta = fits ? Math.max(0, footer.bottom + 24 - innerHeight) : list.top - topInset;
+            window.scrollTo({top:window.scrollY + delta, behavior:scrollBehavior});
+          };
+          const frames = [{opacity:0,translate:'0 -4px'}, {opacity:1,translate:'0 0'}];
+          if (state.showLateOutbound) {
+            group.getAnimations().forEach(animation => animation.cancel());
+            const returnTop = Number(module.dataset.lateReturnScroll || window.scrollY);
+            window.scrollTo({top:returnTop, behavior:scrollBehavior});
+            if (motionPreference.matches) setLateOpen(false);
+            else {
+              group.dataset.closing = '';
+              const closing = group.animate(frames.reverse(), {duration:225,easing:'ease-out',fill:'forwards'});
+              closing.finished.then(() => {
+                if (group.isConnected) setLateOpen(false);
+                closing.cancel();
+              }, () => delete group.dataset.closing);
+            }
+          } else {
+            setLateOpen(true);
+            if (!motionPreference.matches) group.animate(frames, {duration:180,easing:'ease-out'});
+          }
         } else if (action === 'toggle-earlier-returns') {
           state.showEarlierReturns = !state.showEarlierReturns;
-          refreshFlightScreen();
-        } else if (action === 'extra-flights') {
-          const opened = state.extraFlights || (state.extraFlights = {});
-          opened[state.flightTab] = target.getAttribute('aria-expanded') !== 'true';
           refreshFlightScreen();
         } else if (action === 'extra-hotels') {
           state.extraHotels = target.getAttribute('aria-expanded') !== 'true';
@@ -4096,7 +5077,6 @@
         } else if (action === 'edit-review-flight' && state.step === 5) {
           state.flightTab = target.dataset.tab;
           state.timelineCollapsed[state.flightTab] = true;
-          state.reviewFlightEdit = 'picking';
           navigateJourneyStep(2);
         } else if (action === 'go-step-2') {
           navigateJourneyStep(2);
@@ -4115,20 +5095,22 @@
           const outbound = action === 'pick-out';
           rememberSelectionClick(e, target);
           state[outbound ? 'outFlightId' : 'retFlightId'] = target.dataset.id;
-          if (state.reviewFlightEdit !== null) state.reviewFlightEdit = 'selected';
           cancelFlightPreview();
           state.reasonError = false;
           if (outbound && !getRetFlight()) activateFlightRoute('ret', true);
           else if (!outbound && !getOutFlight()) activateFlightRoute('out', true);
           else refreshFlightScreen();
+          if (!motionPreference.matches) {
+            document.querySelector(`#flight-route-${outbound ? 'out' : 'ret'} .flight-card.selected .flight-card-face`)?.animate(
+              [{scale:'.985'}, {scale:'1'}], {duration:200,easing:'cubic-bezier(.23,1,.32,1)'}
+            );
+          }
           window.tripAssistant.reanchor();
         } else if (action === 'pick-hotel') {
-          rememberSelectionClick(e, target);
           state.hotelId = target.getAttribute('data-id');
           state.hotelInspectId = state.hotelId;
           state.reasonError = false;
-          render();
-          window.tripAssistant.reanchor();
+          navigateJourneyStep(5);
         } else if (action === 'toggle-tip') {
           const tip = target.getAttribute('data-tip');
           state.infoTip = state.infoTip === tip ? null : tip;
@@ -4138,7 +5120,7 @@
           if (!area) return;
           area.value = target.dataset.reason;
           area.dispatchEvent(new Event('input', {bubbles: true}));
-          scheduleReviewApproval(350);
+          if (state.step === 5) scheduleReviewApproval(350);
         } else if (action === 'switch-alt') {
           state.hotelId = 'alt';
           state.reasonError = false;
@@ -4160,6 +5142,7 @@
         } else if (action === 'new-trip') {
           clearTimeout(approvalTimer);
           state = createInitialState();
+          resetBrandFlip();
           selectionClick = null;
           editingTrip = false;
           visitedEditSections = false;
@@ -4172,6 +5155,14 @@
         }
       });
 
-      restoreApproval();
-      render();
+      if (bookingDemo) {
+        Object.assign(state, {step:4, dest:'Казань', goal:'Встреча с командой', startDay:14, endDay:16, meetingId:'10:00',
+          outFlightId:OUTBOUND_FLIGHTS[1].id, retFlightId:RETURN_FLIGHTS[bookingDemo === 'date' ? 4 : 5].id, hotelId:'bilyar'});
+        saveTripSubmission(snapshot(), null);
+        render();
+        showTripSubmitted(document.querySelector('.trip-page-pill'), {detail:0}, null);
+      } else {
+        restoreApproval();
+        render();
+      }
     })();
