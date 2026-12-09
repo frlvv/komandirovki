@@ -1820,7 +1820,8 @@ button.trip-date-value:is(:hover,:focus-visible,[aria-expanded="true"]),
 .trip-page { max-width: 1064px; margin: 0 auto; }
 .trip-page-intro { display: grid; justify-items: center; gap: 12px; margin-bottom: 28px; text-align: center; }
 .trip-page-intro h1 { margin: 0; font: 700 clamp(32px,4vw,48px)/1.12 var(--display); letter-spacing: -.36px; }
-.trip-page-intro .trip-meta { justify-content: center; }
+.trip-page-intro .trip-meta { justify-content: center; align-items: center; column-gap: 4px; }
+.trip-page-intro .trip-route-value { padding-inline: 6px; }
 .trip-page-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
 .trip-page-pill { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-radius: 999px; background: var(--surface); filter: drop-shadow(0 0 20px #0000000f); }
 .trip-page-pill > .ui-icon:last-child { transform: rotate(-90deg); opacity: .5; }

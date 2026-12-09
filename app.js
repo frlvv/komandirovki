@@ -1373,10 +1373,11 @@
       function renderTripMeeting(canEdit, changed) {
         const meeting = getMeeting().minutes;
         const label = meeting === null ? 'Указать встречу' : `Встреча ${toTime(meeting)}`;
-        if (!canEdit) return meeting === null ? '' : `<span class="trip-date-value trip-meeting-value">${label}</span>`;
+        const content = `${icon('meeting')} <span>${label}</span>`;
+        if (!canEdit) return meeting === null ? '' : `<span class="trip-date-value trip-meeting-value">${content}</span>`;
         return `<button type="button" class="trip-date-value trip-meeting-value" data-action="edit-meeting"
           data-time-anchor="trip-page" aria-haspopup="dialog" aria-expanded="false"${changed ? ' data-meeting-changed' : ''}>
-          <span>${label}</span><span class="trip-date-edit-icon" aria-hidden="true">${icon('edit',15)}</span></button>`;
+          ${content}<span class="trip-date-edit-icon" aria-hidden="true">${icon('edit',15)}</span></button>`;
       }
 
       function renderTicketHeader(steps) {
@@ -1693,7 +1694,7 @@
                 role="switch" aria-checked="${state.hotelStop}">
                 <span class="switch ${state.hotelStop ? 'on' : ''}"><span class="switch-knob"></span></span>Завезти вещи в отель
               </button><button type="button" data-action="edit-meeting" data-time-anchor="ticket" aria-haspopup="dialog" aria-expanded="false">
-                ${meeting === null ? 'Указать' : 'Встреча ' + toTime(meeting)} ${icon('edit',16)}
+                ${icon('meeting')} ${meeting === null ? 'Указать' : 'Встреча ' + toTime(meeting)} ${icon('edit',16)}
               </button></div>` : ''}
             </div>` : ''}
             ${earlier ? `<button type="button" class="btn-secondary earlier-flights" data-action="toggle-earlier-returns"
@@ -2897,7 +2898,7 @@
         return `<section class="trip-page${replacement ? ' has-replacement' : ''}"${!replacement && !draft.count ? ' data-bookings-unchanged' : ''} aria-labelledby="trip-page-title">
           <header class="trip-page-intro">
             ${renderTripTitle(state.goal || 'Командировка','trip-page-title',record.ownerId === employee.id)}
-            <div class="trip-meta"><span>${icon('route')} ${esc(record.trip.origin)} – ${esc(record.trip.dest)}</span>
+            <div class="trip-meta"><span class="trip-route-value">${icon('route')} ${esc(record.trip.origin)} – ${esc(record.trip.dest)}</span>
               ${renderTripDates(canEditTrip && !plan?.dateShift, [state.startDay, state.endDay], datesChanged)}
               ${renderTripMeeting(canEditTrip, meetingChanged)}</div>
             ${mixed && datesChanged ? renderDateUndo() : ''}
