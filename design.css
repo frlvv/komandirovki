@@ -2747,7 +2747,6 @@ body:has(#help-dialog.trip-sent-dialog[open]) #app .trip-continuation { visibili
 .booking-previous-body .booking-hotel-info { min-height: 76px; }
 .booking-comparison[data-booking-comparison="room"] { --booking-toggle-padding-open: 4px; }
 .booking-comparison[data-booking-comparison="room"] .booking-previous-body { padding-top: 4px; }
-.booking-previous-body > [data-action="restore-booking-suggestion"] { width: 100%; margin-top: 8px; }
 .booking-hotel-details { display: grid; align-content: start; gap: 6px; font-size: 14px; line-height: 18px; }
 .booking-hotel-details .trip-stay-meta { display: flex; align-items: flex-start; gap: 6px; }
 .booking-hotel-details > strong { font: 400 16px/18px var(--font); }

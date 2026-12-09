@@ -1955,10 +1955,9 @@
         const hotelMessage = commute && getDestObj().office
           ? `В отеле нет мест, но нашёл другой в ${commute}\u00a0${new Intl.PluralRules('ru').select(Number(commute)) === 'one' ? 'минуте' : 'минутах'} от офиса.`
           : 'Нет свободных номеров. Подобрал другой отель.';
-        const flightsLabel = plan.steps.filter(item => flightChoiceField[item]).length > 1 ? 'новые рейсы' : 'новый рейс';
         const message = mixed && datesChanged ? 'Обновил даты. Можно отправить всё или только ваши изменения.'
           : mixed ? 'Отправьте всё или пока отложите замену.'
-          : plan.dateShift ? dateMessage : multiple ? `Когда примете замены, забронируем ${flightsLabel} и отель.`
+          : plan.dateShift ? dateMessage : multiple ? 'Нашёл замену всем недоступным вариантам. Можете принять их сразу или выбрать другие.'
           : chosen ? 'Вы сами выбрали замену отеля.' : candidate ? hotelMessage
             : 'Ваш номер недоступен. В том же отеле есть номер получше.';
         const label = plan.dateShift ? (chosen ? 'Заменить' : 'Принять замену')
@@ -2058,10 +2057,6 @@
         const date = day => `${tripDayText(day)}, ${['вс','пн','вт','ср','чт','пт','сб'][tripDate(day).getUTCDay()]}`;
         const stayDates = plan?.dateShift && plan.dates
           ? {startDay:plan.dates[0], endDay:plan.dates[1]} : state;
-        const restore = (field, label = 'Вернуть этот вариант') => `<button type="button" class="booking-return-option" data-action="restore-review-option"
-          data-field="${field}">${label}</button>`;
-        const compare = (key, label, old, current, field = key) => renderBookingComparison(key, label,
-          old + restore(field), current, 'Текущий выбор', {personal:true});
         const flight = (item, from, to, day, glyph) => {
           const outbound = glyph === 'review-out';
           const key = outbound ? 'flight-out' : 'flight-ret';
@@ -2086,11 +2081,11 @@
               ? tripPageEdit(2, tab, unavailable ? 'Выбрать другой вариант' : 'Изменить рейс')
               : `<button type="button" class="text-action" data-action="edit-review-flight" data-tab="${tab}">Изменить рейс</button>`}</div>
             ${original ? renderBookingComparison(tab, dateShift ? tripDayText(unavailableDay) + ' · Рейс больше недоступен' : 'Рейс больше недоступен',
-              renderReviewFlightRoute(original, from, to, glyph, unavailableDay) + (canRestoreSuggestion ? restoreSuggestedReplacement : ''),
+              renderReviewFlightRoute(original, from, to, glyph, unavailableDay),
               !candidate ? '' : dateShift ? withDate(proposedDay, renderReviewFlightRoute(candidate, from, to, glyph, proposedDay))
                 : renderReviewFlightRoute(candidate, from, to, glyph, day),
               chosenReplacement ? 'Вы выбрали другую замену' : '',
-              {restoreStep: chosenReplacement && plan?.steps.length > 1 ? tab : ''})
+              {restoreStep: chosenReplacement && (canRestoreSuggestion || plan?.steps.length > 1) ? tab : ''})
               : flightChanged ? renderBookingComparison(key, 'Ранее выбранный рейс',
                 renderReviewFlightRoute(oldFlight, from, to, glyph, day), route, 'Текущий выбор', {personal:true, restoreField:key}) : route}
           </div>`;
@@ -2104,22 +2099,23 @@
               <div class="booking-proposed is-chosen">
                 <span class="booking-proposed-label"><span class="booking-added-icon" aria-hidden="true"></span>Добавлено проживание</span>
                 ${renderReplacementHotel(hotel, false, state.roomOverride, stayDates)}
-                ${changes.some(([field]) => field !== 'Проживание') || issue || plan ? restore('hotel', 'Отменить добавление') : ''}
+                ${changes.some(([field]) => field !== 'Проживание') || issue || plan
+                  ? '<button type="button" class="booking-return-option" data-action="restore-review-option" data-field="hotel">Отменить добавление</button>' : ''}
               </div>
             </div>`
-          : hotelChanged && oldHotel ? compare('stay-change', 'Ранее выбранное проживание',
+          : hotelChanged && oldHotel ? renderBookingComparison('stay-change', 'Ранее выбранное проживание',
             renderReplacementHotel(oldHotel, true, before.roomOverride),
-            hotel ? renderReplacementHotel(hotel, false, state.roomOverride, stayDates) : stayText, 'hotel') : '';
+            hotel ? renderReplacementHotel(hotel, false, state.roomOverride, stayDates) : stayText,
+            'Текущий выбор', {personal:true, restoreField:'hotel'}) : '';
         const hotelStep = plan?.steps.find(step => step === 'hotel' || step === 'room');
         const proposedHotel = hotelStep && replacementCandidate(plan, hotelStep);
         const originalStay = hotelStep && getHotelById(plan.originalTrip.dest, plan.originalTrip.hotelId);
         const hotelComparison = originalStay && proposedHotel && renderBookingComparison('hotel',
           hotelStep === 'room' ? 'Прежний номер недоступен' : 'Свободных номеров больше нет',
-          renderReplacementHotel(originalStay, true, plan.originalTrip.roomOverride)
-            + (changes.length && plan.steps.length === 1 && plan.choices?.[hotelStep] ? restoreSuggestedReplacement : ''),
+          renderReplacementHotel(originalStay, true, plan.originalTrip.roomOverride),
           renderReplacementHotel(proposedHotel),
           plan.choices?.[hotelStep] === proposedHotel.id ? 'Вы заменили отель' : '',
-          {restoreStep: plan.steps.length > 1 && plan.choices?.[hotelStep] === proposedHotel.id ? hotelStep : ''});
+          {restoreStep: (changes.length || plan.steps.length > 1) && plan.choices?.[hotelStep] === proposedHotel.id ? hotelStep : ''});
         const roomComparison = originalStay && hotelStep === 'room' && !proposedHotel && renderBookingComparison('room',
           'Номер недоступен', esc(roomName(originalStay, plan.originalTrip.roomOverride)), esc(improvedRoom));
         const edit = step => !tripPage ? `<button class="text-action" data-action="go-step" data-step="${step}">Изменить</button>` : '';
